@@ -103,6 +103,9 @@ def fetch_character(slug):
         "updated": (c.get("lastUpdatedTimestamp") or {}).get("iso8601"),
         "stats": stats,
         "gear_ids": [v["id"] for v in gear.values() if isinstance(v, dict) and v.get("id")],
+        "avatar": ((c.get("media") or {}).get("avatar") or c.get("avatar") or {}).get("url"),
+        "render": (((c.get("render") or {}).get("foreground") or {}).get("url")
+                   or ((c.get("media") or {}).get("main-raw") or {}).get("url")),
     }
 
 
@@ -155,43 +158,64 @@ def previous_record(today):
 
 def build_embed(ch, prev, ilvl_cache):
     p = prev.get(ch["slug"]) or {}
+    ps = p.get("stats") or {}
+    first_day = not p
     lv_d = (ch["level"] - p["level"]) if p.get("level") else 0
-    title_lv = f'**{ch["level"]}레벨**' + (f" 🔥 +{lv_d}업! 피가 끓는다" if lv_d > 0 else "")
-    lines = [title_lv, f'{ch["race"]} {ch["class"]} · {ch["faction"]}']
+
+    def val(key, digits=0):
+        v = ch["stats"].get(key)
+        if v is None:
+            return "-"
+        return f"**{fmt(v, digits)}**" + delta_txt(v, ps.get(key), digits)
+
+    desc = f'### {ch["level"]}레벨' + (f"  🔥 +{lv_d}업! 피가 끓는다" if lv_d > 0 else "")
+    desc += f'\n{ch["race"]} {ch["class"]} · 특성 {ch["spec_points"]}' + (f' ({ch["main_spec"]})' if ch["main_spec"] else "")
     if ch["guild"]:
-        lines.append(f'길드 <{ch["guild"]}>')
-    lines.append(f'특성 {ch["spec_points"]}' + (f' ({ch["main_spec"]})' if ch["main_spec"] else ""))
+        desc += f'\n🛡️ <{ch["guild"]}>'
+    if not first_day and lv_d <= 0 and not any(
+            delta_txt(ch["stats"].get(k), ps.get(k), d) for k, _, d in STATS):
+        desc += "\n😤 오늘은 숨 고르는 날"
+
+    fields = []
     ilvls = [ilvl_cache[str(i)] for i in ch["gear_ids"] if str(i) in ilvl_cache]
     if ilvls:
         avg = sum(ilvls) / len(ilvls)
         ch["avg_ilvl"] = round(avg, 2)
-        lines.append(f"평균 템렙 {avg:.1f}" + delta_txt(avg, p.get("avg_ilvl"), 1).replace("%p", ""))
-    stat_parts = []
-    first_day = not p
-    for key, label, digits in STATS:
-        v = ch["stats"].get(key)
-        if not v:
-            continue
-        d = delta_txt(v, (p.get("stats") or {}).get(key), digits)
-        if first_day or d:
-            stat_parts.append(f"{label} {fmt(v, digits)}{d}")
-    if stat_parts:
-        lines.append(("📈 " if not first_day else "") + " · ".join(stat_parts))
-    elif not first_day:
-        lines.append("😤 오늘은 숨 고르는 날")
+        d = delta_txt(avg, p.get("avg_ilvl"), 1).replace("%p", "")
+        fields.append({"name": "🎒 평균 템렙", "value": f"**{avg:.1f}**{d}", "inline": True})
+    caster = (ch["stats"].get("SPELLPOWER") or 0) > (ch["stats"].get("ATTACKPOWER") or 0)
+    main = [("SPELLPOWER", "🔮 주문력"), ("ATTACKPOWER", "⚔️ 전투력")] if caster else [("ATTACKPOWER", "⚔️ 전투력"), ("SPELLPOWER", "🔮 주문력")]
+    for key, label in main:
+        if ch["stats"].get(key):
+            fields.append({"name": label, "value": val(key), "inline": True})
+    fields.append({"name": "🎯 치명타", "value": val("CRITICALSTRIKE", 2), "inline": True})
+    fields.append({"name": "❤️ 생명력", "value": val("HEALTH"), "inline": True})
+    if ch["stats"].get("MANA"):
+        fields.append({"name": "💧 마나", "value": val("MANA"), "inline": True})
+    fields.append({"name": "🛡️ 방어도", "value": val("ARMOR"), "inline": True})
+    attrs = [("STRENGTH", "힘"), ("AGILITY", "민첩"), ("INTELLECT", "지능"), ("STAMINA", "체력"), ("SPIRIT", "정신")]
+    parts = [f"{lab} {val(k)}" for k, lab in attrs if ch["stats"].get(k) is not None]
+    fields.append({"name": "📜 능력치", "value": " · ".join(parts[:3]) + ("\n" + " · ".join(parts[3:]) if parts[3:] else "") or "-", "inline": False})
     if ch["honor_kills"]:
-        lines.append(f'명예 킬 {ch["honor_kills"]:,}' + delta_txt(ch["honor_kills"], p.get("honor_kills")))
+        fields.append({"name": "🩸 명예 킬", "value": f'**{ch["honor_kills"]:,}**' + delta_txt(ch["honor_kills"], p.get("honor_kills")), "inline": True})
+
     footer = ""
     if ch["updated"]:
         u = dt.datetime.fromisoformat(ch["updated"].replace("Z", "+00:00")).astimezone(KST)
         footer = f"전투정보실 갱신 {u.month}/{u.day} {u:%H:%M}"
-    return {
+    embed = {
         "title": ch["name"],
         "url": ARMORY + urllib.parse.quote(ch["slug"]),
         "color": CLASS_COLOR.get(ch["class_enum"], 0x888888),
-        "description": "\n".join(lines),
+        "description": desc,
+        "fields": fields,
         "footer": {"text": footer},
-    }, lv_d
+    }
+    if ch.get("avatar"):
+        embed["thumbnail"] = {"url": ch["avatar"]}
+    if ch.get("render") and CONFIG.get("show_full_render", True):
+        embed["image"] = {"url": ch["render"]}
+    return embed, lv_d
 
 
 def main():
