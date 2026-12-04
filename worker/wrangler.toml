@@ -1,0 +1,7 @@
+# GitHub Actions '디스코드 봇 올리기'가 이 설정으로 Cloudflare Worker 를 배포한다.
+name = "horde-herald"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+workers_dev = true
+# Cloudflare 화면에서 넣은 DISCORD_PUBLIC_KEY 를 지우지 않고 그대로 둔다
+keep_vars = true

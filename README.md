@@ -14,9 +14,12 @@
 ## 디스코드 `/전투정보실` 명령
 
 아침을 기다리지 않고 디스코드에서 `/전투정보실`(캐릭터 고르기 가능)을 치면 오늘 아침 카드와 링크로 답한다.
+`/가이드 듀로타`처럼 지역 이름(또는 레벨 숫자)을 치면 지역 가이드 링크와 "지도 열기" 버튼으로 답한다. 목록은 Pages 의 `guides/index.json`.
 
 - 매일 실행이 카드 그림을 `site/cards/` 에 두고 GitHub Pages 로 함께 올림 (`cards/index.json`)
-- 답하는 쪽: `worker/worker.js` 를 Cloudflare Workers(무료)에 붙여 넣음. 누가 명령을 칠 때만 깨어남
-  - Cloudflare 변수: `DISCORD_PUBLIC_KEY` (디스코드 개발자 페이지의 PUBLIC KEY)
-  - 디스코드 개발자 페이지 → General Information → Interactions Endpoint URL 에 Worker 주소
-- 명령 등록: Actions 탭 → `디스코드 명령 등록` → Run workflow (Secrets `DISCORD_APP_ID`, `DISCORD_BOT_TOKEN` 필요)
+- 답하는 쪽: `worker/worker.js` (Cloudflare Workers 무료, Worker 이름 `horde-herald`). 누가 명령을 칠 때만 깨어남
+  - Cloudflare 변수: `DISCORD_PUBLIC_KEY` (디스코드 개발자 페이지의 PUBLIC KEY, Cloudflare 화면에서 한 번 넣음)
+  - 디스코드 개발자 페이지 → 일반 정보 → 인터랙션 엔드포인트 URL 에 Worker 주소
+- 저절로 되는 것: main 에 봇 코드가 합쳐지면 Actions `디스코드 봇 올리기`가 Worker 배포와 명령 등록을 함
+  - GitHub Secrets: `DISCORD_BOT_TOKEN`, `CLOUDFLARE_API_TOKEN` (Workers 편집 권한). 앱 ID는 `config.json` 의 `discord_app_id`
+- main 에 무엇이든 합쳐지면 `아침 전투정보실`이 디스코드에 올리지 않는 시험 모드로 돌아 사이트를 다시 만듦
