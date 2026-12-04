@@ -112,6 +112,8 @@ def score(stats, w):
 
 
 def weights_for(cls, spec_id):
+    if cls == "DRUID" and "feral" in (spec_id or ""):
+        return WEIGHTS["DRUID_feral"]
     return WEIGHTS.get(f"{cls}_{spec_id}") or WEIGHTS[cls]
 
 
@@ -154,7 +156,6 @@ class Api:
                 self.cache[iid] = self.get(f"/data/wow/item/{iid}")
             except Exception:
                 self.cache[iid] = None
-            time.sleep(0.03)
         return self.cache[iid]
 
 
@@ -251,15 +252,14 @@ def main():
             pool[it["id"]] = it
     print("후보 수", len(pool), file=sys.stderr)
     # 검색 결과는 이름이 여러 언어 묶음이라, 아이템을 하나씩 한국어로 다시 불러 온다
-    for iid in list(pool):
-        if (pool[iid].get("quality") or {}).get("type") in ("POOR", "COMMON"):
-            del pool[iid]
-            continue
-        full = api.item(iid)
-        if full:
-            pool[iid] = full
-        else:
-            del pool[iid]
+    from concurrent.futures import ThreadPoolExecutor
+    ids = [i for i in pool if (pool[i].get("quality") or {}).get("type") not in ("POOR", "COMMON")]
+    with ThreadPoolExecutor(8) as ex:
+        fulls = dict(zip(ids, ex.map(api.item, ids)))
+    pool = {i: f for i, f in fulls.items() if f}
+    for it in pool.values():
+        if any(w in it["name"] for w in ("산악연대", "파멸단", "조언자의", "현자의", "경비병의", "역전용사의")):
+            print("REQ", it["id"], it["name"], json.dumps((it.get("preview_item") or {}).get("requirements"), ensure_ascii=False)[:300], file=sys.stderr)
     print("자세히 불러온 수", len(pool), file=sys.stderr)
     result = []
     for ch in chars:
