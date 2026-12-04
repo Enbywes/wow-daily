@@ -362,6 +362,30 @@ def build_embed(ch, prev, ilvl_cache):
     return embed, lv_d
 
 
+def publish_cards(chars, cards_dir, now):
+    """디스코드 /전투정보실 명령용: 오늘 카드 그림을 site/cards/ 에 두고 목록(index.json)을 만든다.
+    GitHub Pages 로 함께 올라가고, Cloudflare Worker(worker/worker.js)가 이 목록을 읽어 답한다."""
+    out = ROOT / "site" / "cards"
+    try:
+        out.mkdir(parents=True, exist_ok=True)
+        items = []
+        for ch in chars:
+            i = CONFIG["characters"].index(ch["slug"]) if ch["slug"] in CONFIG["characters"] else len(items)
+            card = None
+            if ch.get("card_file") and (cards_dir / ch["card_file"]).exists():
+                card = f"cards/c{i}.jpg"
+                (ROOT / "site" / card).write_bytes((cards_dir / ch["card_file"]).read_bytes())
+            gear = f'{ch["slug"]}.html' if (ROOT / "site" / f'{ch["slug"]}.html').exists() else None
+            items.append({"slug": ch["slug"], "name": ch["name"], "level": ch["level"],
+                          "class_enum": ch.get("class_enum"), "card": card, "gear": gear,
+                          "armory": ARMORY + urllib.parse.quote(ch["slug"])})
+        (out / "index.json").write_text(json.dumps(
+            {"date": now.strftime("%Y-%m-%d"), "time": now.strftime("%H:%M"), "characters": items},
+            ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception as e:
+        print(f"명령용 카드 저장 실패: {e}", file=sys.stderr)
+
+
 def main():
     now = dt.datetime.now(KST)
     today = now.strftime("%Y-%m-%d")
@@ -390,6 +414,7 @@ def main():
                 ch["card_file"] = name
             except Exception as e:
                 print(f"카드 그림 실패 {ch['slug']}: {e}", file=sys.stderr)
+    publish_cards(chars, cards_dir, now)
     embeds, best = [], None
     for ch in chars:
         e, lv_d = build_embed(ch, prev, cache)

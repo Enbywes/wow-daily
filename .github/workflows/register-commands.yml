@@ -1,0 +1,22 @@
+name: 디스코드 명령 등록
+
+# 손으로 한 번 돌리면 디스코드에 /전투정보실 명령이 생긴다 (캐릭터 목록이 바뀌면 다시 돌리기)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  register:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - env:
+          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+          DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
+        run: python tools/register_commands.py
