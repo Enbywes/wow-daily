@@ -203,7 +203,7 @@ def main():
     dest = os.path.join(ROOT, "data", "crafting.json")
     with open(dest, "w", encoding="utf-8") as f:
         json.dump({"made": time.strftime("%Y-%m-%d"), "items": out,
-                   "book": sorted(book, key=lambda b: (b["prof"], b["skill"], b["name"]))}, f, ensure_ascii=False, separators=(",", ":"))
+                   "book": sorted(book, key=lambda b: (b["prof"], b["skill"] or 0, b["name"] or ""))}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", len(out), "good", len(good), "elapsed", int(time.time() - t0), file=sys.stderr)
 
 
