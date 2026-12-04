@@ -1,3 +1,8 @@
 [
- {"id":"stranglethorn-horde","name":"가시덤불 골짜기","side":"호드","min":30,"max":47,"bundles":8,"file":"stranglethorn-horde.html"}
+ {"id": "durotar-horde", "name": "듀로타", "side": "호드", "min": 1, "max": 13, "bundles": 5, "file": "durotar-horde.html"},
+ {"id": "tirisfal-horde", "name": "티리스팔 숲", "side": "호드", "min": 1, "max": 13, "bundles": 6, "file": "tirisfal-horde.html"},
+ {"id": "mulgore-horde", "name": "멀고어", "side": "호드", "min": 1, "max": 14, "bundles": 5, "file": "mulgore-horde.html"},
+ {"id": "silverpine-horde", "name": "은빛소나무 숲", "side": "호드", "min": 10, "max": 22, "bundles": 5, "file": "silverpine-horde.html"},
+ {"id": "barrens-horde", "name": "불모의 땅", "side": "호드", "min": 10, "max": 27, "bundles": 8, "file": "barrens-horde.html"},
+ {"id": "stranglethorn-horde", "name": "가시덤불 골짜기", "side": "호드", "min": 30, "max": 47, "bundles": 8, "file": "stranglethorn-horde.html"}
 ]

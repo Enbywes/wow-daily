@@ -1,0 +1,181 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>__TITLE__</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby, a friend's quest map for one zone
+   IDEA the in-game quest map: numbered areas where each quest's targets live
+   PICTURE the zone's game map with per-quest numbered areas
+   COLOUR jungle green band, warm paper, Horde red accent, distinct quest colours
+   TYPE Do Hyeon display + Noto Sans KR text
+   LAYOUT laptop: sticky map left, bundle list right; phone: bundle chips + sticky map, list below */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe2,#11160f);--paper:light-dark(#fffdf6,#181f18);--ink:light-dark(#1c2318,#ece6d4);--mute:light-dark(#5a6250,#a6ab97);--line:light-dark(#ddd3bb,#2c372b);--jungle:__HERO__;--red:#b3261e;--sand:light-dark(#efe1b3,#4a4330);--gold:#d39a14}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.hero{background:var(--jungle);color:#f4f0e0;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:18px}
+.hero .in{max-width:1280px;margin:0 auto;display:grid;gap:14px}
+@media(min-width:900px){.hero .in{grid-template-columns:auto 1fr;align-items:end;column-gap:40px}}
+h1{font:400 clamp(30px,5vw,46px)/1.05 "Do Hyeon",sans-serif;margin:0}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fact{background:rgba(255,255,255,.09);border-radius:10px;padding:8px 10px}
+.fact b{display:block;font:400 22px/1.1 "Do Hyeon";color:#fff;white-space:nowrap}
+.fact span{font-size:12.5px;color:#cfdcc4;line-height:1.3;display:block}
+@media(max-width:520px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.main{max-width:1280px;margin:0 auto;display:grid;gap:18px;padding-block:16px 40px}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,11fr) minmax(0,10fr);align-items:start}.panel{position:sticky;top:10px}}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px;z-index:5}
+@media(max-width:899px){.panel{position:sticky;top:env(safe-area-inset-top,0px);box-shadow:0 6px 14px rgba(0,0,0,.12)}}
+.chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 14px "Noto Sans KR";cursor:pointer;min-height:38px;white-space:nowrap}
+.chip i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:400 15px "Do Hyeon";margin-right:5px;vertical-align:-1px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;aspect-ratio:__AR__;width:min(100%,calc(80vh*__AR__));margin:0 auto;border-radius:10px;overflow:hidden;background:#2b2418}
+@media(max-width:899px){.fig{width:min(100%,calc(50vh*__AR__))}}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:rgba(255,253,246,.92);stroke-width:3px;font-family:"Noto Sans KR",sans-serif;font-weight:600}
+.fig{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.zbtn{position:absolute;right:8px;top:8px;display:grid;gap:6px;z-index:2}
+.zbtn button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(0,0,0,.35);background:rgba(27,18,6,.82);color:#ffd84a;font:400 22px/1 "Do Hyeon";cursor:pointer}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin:6px 4px 0}
+.legend b{color:var(--ink)}
+.cardhead h2{font:400 28px/1.15 "Do Hyeon";margin:0}
+.cardhead .sub{color:var(--mute);font-size:14px;margin-top:2px}
+.vtag{display:inline-block;font:600 12.5px "Noto Sans KR";color:#fff;border-radius:6px;padding:2px 8px;margin-bottom:6px}
+.tip{background:var(--sand);border-radius:10px;padding:10px 12px;margin:10px 0 12px;font-size:15px}
+ul.q{list-style:none;margin:0;padding:0;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.q li{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;cursor:pointer}
+.q li+li{border-top:1px solid var(--line)}
+.q li.focus{background:color-mix(in srgb,var(--gold) 16%,transparent)}
+.qn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:400 17px "Do Hyeon";margin-top:1px}
+.q input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--jungle)}
+.lv{font:700 12.5px/1 "Noto Sans KR";border:1px solid var(--line);border-radius:6px;padding:5px 6px;white-space:nowrap;margin-top:2px}
+.nm{font-weight:700}
+.nm a{text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.d{font-size:14px;color:var(--mute)}
+.co{white-space:nowrap;color:var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.t-party{background:var(--red);color:#fff}.t-bb{background:var(--sand);color:light-dark(#4a3c10,#efe1b3)}.t-later{background:var(--line)}
+.q li.done .nm,.q li.done .d{opacity:.45;text-decoration:line-through}
+.navrow{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.btn{font:600 14px "Noto Sans KR";background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+.steps{margin:0;padding:0;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+.steps li{padding:12px 14px 12px 52px;position:relative}
+.steps li+li{border-top:1px solid var(--line)}
+.steps li::before{content:attr(data-n);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:400 17px "Do Hyeon"}
+.foot{font-size:13px;color:var(--mute);max-width:1280px;margin:0 auto;padding-bottom:36px}
+.foot ul{padding-left:18px;margin:6px 0 12px}
+</style>
+
+</head><body>
+<header class="hero pad"><div class="in">
+ <h1>__H1__</h1>
+ <div class="facts">__FACTS__</div>
+</div></header>
+
+<div class="main pad">
+ <aside class="panel">
+  <div class="chips" id="chips" role="tablist" aria-label="묶음 고르기"></div>
+  <div class="fig" id="fig"></div>
+  <div class="legend" id="legend"></div>
+ </aside>
+ <section id="detail" aria-live="polite"></section>
+</div>
+
+<div class="foot pad">
+ <a href="../index.html">← 호드 전령 첫 화면</a><br><br>
+ __FOOT__ 자료: 몹·물건 위치, 레벨, 퀘스트 주는 사람은 QuestieDB 와우 포에버 데이터(GPLv3). 지도 그림은 와우 포에버 게임 지도(© Blizzard Entertainment)를 이어 붙인 것이에요. 포에버에서 바뀐 퀘스트는 실제 게임이 맞아요. 퀘스트 이름을 누르면 와우헤드로 가요.
+ <br><button class="btn" id="reset" type="button" style="margin-top:10px">체크 모두 지우기</button>
+</div>
+
+<script>
+{
+const Z=__ZONE__;const SP=Z.sp;const MAPURI='__MAP__';
+const ALIAS={};
+const QC=['#e4572e','#2a7fd4','#f2b705','#8e44ad','#13a89e','#d6336c','#5c940d','#f08c00','#364fc7','#868e96'];
+const B=Z.B,VIS=Z.VIS,HUB=Z.HUB,KEY=Z.key;
+let done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+const TAG={party:'<span class="tag t-party">파티</span>',later:'<span class="tag t-later">틈틈이</span>',...Object.fromEntries(Object.entries(Z.tags||{}).map(([k,v])=>[k,`<span class="tag t-bb">${v}</span>`]))};
+
+let cur=0,focus=null;
+const fig=document.getElementById('fig'),detail=document.getElementById('detail'),chips=document.getElementById('chips'),legend=document.getElementById('legend');
+chips.innerHTML=`<button class="chip" data-n="0" aria-pressed="true">전체 보기</button>`+B.map(b=>`<button class="chip" data-n="${b.n}" aria-pressed="false"><i style="background:${b.c}">${b.x?'+':b.n}</i>${b.t.split(' ').slice(-2).join(' ')}</button>`).join('');
+const clusters=(pts,r)=>{const cl=[];pts.forEach(p=>{const c=cl.find(c=>Math.hypot(c.x-p[0],c.y-p[1])<r);if(c){c.n++;c.sx+=p[0];c.sy+=p[1];c.x=c.sx/c.n;c.y=c.sy/c.n}else cl.push({x:p[0],y:p[1],sx:p[0],sy:p[1],n:1})});return cl.sort((a,b)=>b.n-a.n)};
+const MW=Z.crop[2],MH=Z.crop[3],PX=(x,y)=>[x*10.02-Z.crop[0],y*6.68-Z.crop[1]];
+const ptsOf=q=>{const s=SP[ALIAS[q[0]]||q[0]];if(!s)return[];const p=s.g.flatMap(x=>x.p);return p.length?p:(s.e.length?s.e:s.s)};
+function box(pts,minw){if(!pts.length)return[0,0,MW,MH];let xs=pts.map(p=>PX(...p)[0]),ys=pts.map(p=>PX(...p)[1]);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let w=Math.max(x1-x0,minw)*1.35,h=Math.max(y1-y0,minw*MH/MW)*1.35;if(w/h<MW/MH)w=h*MW/MH;else h=w*MH/MW;w=Math.min(w,MW);h=Math.min(h,MH);let cx=(x0+x1)/2,cy=(y0+y1)/2;let x=Math.max(0,Math.min(MW-w,cx-w/2)),y=Math.max(0,Math.min(MH-h,cy-h/2));return[x,y,w,h]}
+let vb=[0,0,MW,MH],moved=false;
+fig.innerHTML=`<svg id="msvg" viewBox="0 0 ${MW} ${MH}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${Z.name} 지도"><defs><filter id="goo" filterUnits="userSpaceOnUse" x="0" y="0" width="${MW}" height="${MH}"><feGaussianBlur stdDeviation="5"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9" result="s"/><feFlood flood-color="#f7d46a" flood-opacity=".34"/><feComposite in2="s" operator="in" result="f"/><feMorphology in="s" operator="erode" radius="1.6" result="e"/><feComposite in="s" in2="e" operator="out" result="r0"/><feFlood flood-color="#d99a00"/><feComposite in2="r0" operator="in" result="r"/><feMerge><feMergeNode in="f"/><feMergeNode in="r"/></feMerge></filter></defs><image href="${MAPURI}" x="0" y="0" width="${MW}" height="${MH}"/><g id="blobs"></g><g id="ov"></g></svg><div class="zbtn"><button type="button" data-z="in" aria-label="확대">+</button><button type="button" data-z="out" aria-label="축소">−</button><button type="button" data-z="fit" aria-label="맞춤">⟲</button></div>`;
+const svg=fig.querySelector('svg'),blobsG=svg.querySelector('#blobs'),ov=svg.querySelector('#ov');
+function clampVB(v){let[x,y,w]=v;w=Math.max(MW/10,Math.min(MW,w));const h=w*MH/MW;x=Math.max(0,Math.min(MW-w,x));y=Math.max(0,Math.min(MH-h,y));return[x,y,w,h]}
+function fitVB(){if(cur>0){const b=B[cur-1];vb=focus===null?box(b.q.flatMap(ptsOf),200):box(ptsOf(b.q[focus]),140)}else vb=[0,0,MW,MH];vb=clampVB(vb)}
+const blob=(pts,dim)=>`<g filter="url(#goo)" opacity="${dim?.45:1}" fill="#000">${pts.map(p=>{const[x,y]=PX(...p);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/>`}).join('')}</g>`;
+function drawBlobs(){let s='';
+ if(cur===0)B.filter(b=>!b.x).forEach(b=>{s+=blob(b.q.flatMap(ptsOf),true)});
+ else{const b=B[cur-1];b.q.forEach((q,i)=>{if(focus!==null&&focus!==i)return;s+=blob(ptsOf(q),false)})}
+ blobsG.innerHTML=s}
+function draw(){
+ svg.setAttribute('viewBox',vb.map(v=>v.toFixed(1)).join(' '));
+ const W=fig.clientWidth||600,k=vb[2]/W,R=r=>(r*k).toFixed(2),T=(x,y)=>PX(x,y).map(v=>v.toFixed(1));let pins=[],gt='',hubs='';
+ HUB.forEach(h=>{const[x,y]=T(h[1],h[2]);hubs+=`<g><rect x="${x-R(5)}" y="${y-R(5)}" width="${R(10)}" height="${R(10)}" fill="${h[3]}" stroke="#fff" stroke-width="${R(1.5)}" transform="rotate(45 ${x} ${y})"/><text x="${+x+ +R(9)}" y="${+y+ +R(4)}" font-size="${R(12)}" fill="#1c2318" style="stroke-width:${R(3)}px">${h[0]}</text></g>`});
+ if(cur===0){
+  B.filter(b=>!b.x).forEach(b=>{const c=b.pin?{x:b.pin[0],y:b.pin[1]}:clusters(b.q.flatMap(ptsOf),9)[0];if(c)pins.push({x:c.x,y:c.y,lab:b.n,big:1,cls:'bpin',d:b.n,ring:b.c})});
+  legend.innerHTML='<span>노란 구역 = 퀘스트 몹·물건이 있는 곳. 번호를 누르면 그 묶음으로 가요. 휠이나 두 손가락으로 확대·축소, 끌어서 이동.</span>';
+ } else {
+  const b=B[cur-1];const raw=[];
+  b.q.forEach((q,i)=>{if(focus!==null&&focus!==i)return;const pts=ptsOf(q);
+   clusters(pts,focus===i?3:5).slice(0,focus===i?8:3).forEach(c=>raw.push({x:c.x,y:c.y,ks:[i]}));
+   if(focus===i){const s=SP[ALIAS[q[0]]||q[0]]||{s:[],e:[]};const mk=(p,ch)=>{const[x,y]=T(...p);gt+=`<g><circle cx="${x}" cy="${y}" r="${R(12)}" fill="#1b1206" stroke="#f5c542" stroke-width="${R(2.5)}"/><text x="${x}" y="${+y+ +R(6.5)}" text-anchor="middle" font-size="${R(19)}" fill="${ch==='?'?'#ffd84a':'#ffd84a'}" style="stroke:none;font-family:'Do Hyeon'">${ch}</text></g>`};s.s.forEach(p=>mk(p,'!'));s.e.forEach(p=>mk([p[0]+.9,p[1]+.9],'?'))}});
+  const near=(a,c)=>Math.hypot((a.x-c.x)*10.02,(a.y-c.y)*6.68)<30*k;
+  raw.forEach(r=>{const m=pins.find(p=>near(p,r));if(m){r.ks.forEach(x=>m.ks.includes(x)||m.ks.push(x))}else pins.push({...r})});
+  pins.forEach(p=>{p.ks.sort((a,b)=>a-b);p.lab=p.ks.map(x=>x+1).join('·');p.cls='qpin';p.d=p.ks[0]});
+  legend.innerHTML=focus===null?'<span>노란 구역 = 몹·물건이 있는 곳, 번호 = 아래 퀘스트 번호. 퀘스트를 누르면 그것만 보여요. 휠·두 손가락으로 확대.</span>':`<span><b>${focus+1}. ${b.q[focus][1]}</b> · <b style="color:#c98a12">!</b> 받는 곳 <b style="color:#c98a12">?</b> 내는 곳 · 다시 누르면 묶음 전체</span>`;
+ }
+ const pin=p=>{const[x,y]=T(p.x,p.y),h=p.big?30:24,w=Math.max(h,(String(p.lab).length*(p.big?11:8.5))+12);return `<g class="${p.cls}" data-n="${p.d}" data-k="${p.d}" style="cursor:pointer"><rect x="${x-R(w/2)}" y="${y-R(h/2)}" width="${R(w)}" height="${R(h)}" rx="${R(h/2)}" fill="#1b1206" stroke="${p.ring||'#f5c542'}" stroke-width="${R(p.big?3.5:2.5)}"/><text x="${x}" y="${+y+ +R(p.big?6:5)}" text-anchor="middle" font-size="${R(p.big?18:15)}" fill="#ffd84a" style="stroke:none;font-family:'Do Hyeon'">${p.lab}</text></g>`};
+ ov.innerHTML=hubs+pins.map(pin).join('')+gt;
+}
+function zoomAt(f,cx,cy){const W=fig.clientWidth,H=fig.clientHeight;const mx=vb[0]+cx/W*vb[2],my=vb[1]+cy/H*vb[3];const w=vb[2]*f,h=w*MH/MW;vb=clampVB([mx-cx/W*w,my-cy/H*h,w]);draw()}
+fig.addEventListener('wheel',e=>{e.preventDefault();const r=fig.getBoundingClientRect();zoomAt(Math.exp(e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const ptrs=new Map();let last=null;
+fig.addEventListener('pointerdown',e=>{if(e.target.closest('.zbtn'))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=false;last=null;fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);const W=fig.clientWidth;
+ if(ptrs.size===1){const dx=e.clientX-prev[0],dy=e.clientY-prev[1];if(Math.abs(dx)+Math.abs(dy)>0){if(!moved&&Math.hypot(dx,dy)<1)return;moved=true;vb=clampVB([vb[0]-dx*vb[2]/W,vb[1]-dy*vb[2]/W,vb[2]]);draw()}}
+ else if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const r=fig.getBoundingClientRect();if(last)zoomAt(last/d,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);last=d;moved=true}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)last=null};
+fig.addEventListener('pointerup',up);fig.addEventListener('pointercancel',up);
+fig.querySelector('.zbtn').addEventListener('click',e=>{const z=e.target.closest('button')?.dataset.z;if(!z)return;e.stopPropagation();if(z==='fit'){fitVB();draw()}else zoomAt(z==='in'?.7:1/.7,fig.clientWidth/2,fig.clientHeight/2)});
+const qli=(q,k,b)=>{const[id,nm,lv,d,tg]=q;return `<li data-k="${k}" data-id="${id}" class="${done[id]?'done':''}${focus===k?' focus':''}"><span class="qn" style="background:${QC[k%QC.length]}">${k+1}</span><input type="checkbox" ${done[id]?'checked':''} aria-label="${nm} 완료"><div><div class="nm"><a href="https://www.wowhead.com/forever/ko/quest=${id}" target="_blank" rel="noopener">${nm}</a>${tg?TAG[tg]:''}</div><div class="d">${d}</div></div><span class="lv">${lv}</span></li>`};
+function render(){
+ chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.n===cur)));
+ if(cur===0){
+  detail.innerHTML=`<div class="cardhead"><span class="vtag" style="background:#b3261e">${Z.intro.tag}</span><h2>이렇게 시작해요</h2></div>
+  <ol class="steps" style="margin-top:10px">${Z.intro.steps.map((s,i)=>`<li data-n="${i+1}">${s}</li>`).join('')}</ol>
+  <div class="tip"><b>방문 순서</b><br>${Object.keys(VIS).map(v=>`<b style="color:${VIS[v][1]}">${VIS[v][0]}</b>: ${B.filter(b=>b.v==v&&!b.x).map(b=>b.n+'번').join(', ')}`).join('<br>')}${Z.intro.after?'<br>'+Z.intro.after:''}</div>
+  <div class="navrow"><span></span><button class="btn" data-go="1">1번 묶음으로 →</button></div>`;
+ } else {
+  const b=B[cur-1],cnt=b.q.filter(q=>done[q[0]]).length;
+  detail.innerHTML=`<div class="cardhead"><span class="vtag" style="background:${VIS[b.v][1]}">${!b.x?VIS[b.v][0]+' · '+b.n+'번 묶음':'보너스'}</span><h2>${b.t}</h2><div class="sub">${b.lv}레벨 · ${b.sub} · 완료 ${cnt}/${b.q.length}</div></div><div class="tip">${b.tip}</div><ul class="q">${b.q.map((q,k)=>qli(q,k,b)).join('')}</ul>
+  <div class="navrow"><button class="btn" data-go="${cur-1}">← ${cur-1?cur-1+'번':'시작'}</button>${cur<B.length?`<button class="btn" data-go="${cur+1}">${B[cur].x?'더 놀 거리':cur+1+'번'} →</button>`:'<span></span>'}</div>`;
+ }
+ fitVB();drawBlobs();draw();
+}
+const go=n=>{cur=+n;focus=null;render();try{localStorage.setItem(KEY+'-cur',cur)}catch(e){};const c=chips.querySelector(`[data-n="${cur}"]`);c&&c.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})};
+chips.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)go(c.dataset.n)});
+fig.addEventListener('click',e=>{if(moved){moved=false;return}const p=e.target.closest('.bpin');if(p)return go(p.dataset.n);const q=e.target.closest('.qpin');if(q){const k=+q.dataset.k;focus=focus===k?null:k;render()}});
+detail.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(b.dataset.go);detail.scrollIntoView({block:'start',behavior:'smooth'});return}
+ if(e.target.closest('a,input'))return;const li=e.target.closest('li[data-k]');if(li){const k=+li.dataset.k;focus=focus===k?null:k;render()}});
+detail.addEventListener('change',e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;if(e.target.checked)done[id]=1;else delete done[id];save();render()});
+document.getElementById('reset').addEventListener('click',()=>{done={};save();render()});
+try{const c=+localStorage.getItem(KEY+'-cur');if(c>=0&&c<=B.length)cur=c}catch(e){}
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
+render();
+}
+</script>
+
+</body></html>
