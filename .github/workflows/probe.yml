@@ -1,17 +1,22 @@
-name: probe
+name: crafting-build
 on:
   push:
     branches: [claude/project-thread-2kkcbr]
-    paths: ["tools/craft_probe.py", ".github/workflows/probe.yml"]
+    paths: ["tools/build_crafting.py", ".github/workflows/probe.yml"]
 jobs:
   p:
     runs-on: ubuntu-latest
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: python3 tools/craft_probe.py
+      - run: python3 tools/build_crafting.py
         env:
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: crafting
+          path: data/crafting.json
