@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       dry_run:
-        description: "디스코드에 올리지 않고 미리보기만"
+        description: "체크하면 디스코드에 올리지 않고 오늘 값만 기록 (시험용)"
         type: boolean
         default: false
 
