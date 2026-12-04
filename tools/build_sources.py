@@ -32,6 +32,9 @@ ZONES = {
 }
 
 
+DUNGEONS = {1581, 718, 2437, 209, 719, 717, 721, 491, 796, 722, 1337, 1176, 2100, 1477, 1584, 1583, 2557, 2057, 2017}
+
+
 class Lua:
     """Lua 표 글자를 파이썬 값으로 읽는다(자료만, 코드는 실행 안 함)."""
     TOK = re.compile(r"""\s*(?:(\[)|(\])|(\{)|(\})|(=)|(,)|(-?\d+(?:\.\d+)?(?:e-?\d+)?)|(nil|true|false)|'((?:\\.|[^'\\])*)'|"((?:\\.|[^"\\])*)"|([A-Za-z_]\w*))""")
@@ -191,7 +194,7 @@ def main(qdb):
         zone = col(n, 9) or 0
         if not zone and isinstance(col(n, 7), dict) and col(n, 7):
             zone = next(iter(col(n, 7)))
-        return {"name": name, "zone": ZONES.get(zone, ""), "rank": col(n, 6) or 0,
+        return {"name": name, "zone": ZONES.get(zone, ""), "dungeon": zone in DUNGEONS, "rank": col(n, 6) or 0,
                 "side": col(n, 13) or "", "lvl": col(n, 5)}
 
     out = {}
@@ -212,10 +215,12 @@ def main(qdb):
                     if x["zone"]:
                         zones[x["zone"]] = zones.get(x["zone"], 0) + 1
                 top = [z for z, _ in sorted(zones.items(), key=lambda kv: -kv[1])[:2]]
-                src.append({"t": "world", "n": len(infos), "zone": " · ".join(top)})
+                src.append({"t": "world", "n": len(infos), "zone": " · ".join(top),
+                            "dungeon": all(x["dungeon"] for x in infos)})
             else:
                 for x in infos[:3]:
-                    src.append({"t": "drop", "name": x["name"], "zone": x["zone"], "boss": x["rank"] in (1, 2, 3, 4)})
+                    src.append({"t": "drop", "name": x["name"], "zone": x["zone"], "boss": x["rank"] in (1, 2, 3, 4),
+                                "dungeon": x["dungeon"], "rare": x["rank"] in (2, 4)})
         vend = col(it, 14) or []
         if isinstance(vend, dict):
             vend = list(vend.values())

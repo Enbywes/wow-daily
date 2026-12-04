@@ -75,7 +75,7 @@ def tip_html(pv, icon, level, url):
 
 
 def where_html(p):
-    w = p.get("where") or "자료 없음 (제작이나 필드 드롭일 수 있어요)"
+    w = p.get("where") or "자료 없음"
     return f'<div class="src">구하는 곳: {html.escape(w)} · <a href="{html.escape(p["url"])}" target="_blank" rel="noopener">Wowhead</a></div>'
 
 
@@ -108,7 +108,11 @@ DOLL_CSS = """
 .ranks button.on{border-color:var(--gold)}
 .ranks b{font-size:12px;color:var(--gold);display:block}
 .ranks .better{color:var(--up);font-size:12px}
+.ranks .w{display:block;font-size:12px;color:var(--dim);margin-top:3px}
 .hint{font-size:12px;color:var(--dim)}
+.diff{margin:8px 0 6px 56px;background:#0b0c14;border:1px solid #2c2f3b;border-radius:6px;padding:6px 10px;font-size:14px}
+.diff .lab{margin:0 0 2px}
+.diff .plus{color:#1eff00}.diff .minus{color:#ff4040}
 """
 
 JS = """
@@ -117,7 +121,7 @@ let cur=null;
 function show(k){cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
  const s=D[k];const el=document.getElementById('cmp');const p=s.picks;
  let r='<h2>'+s.label+'</h2>';
- if(p.length){r+='<div class="ranks">'+p.map((x,i)=>'<button data-i="'+i+'" onmouseenter="pick('+i+')" onclick="pick('+i+')"><b>'+(i+1)+'위</b><span style="color:'+x.qc+'">'+x.name+'</span>'+(x.better?' <span class="better">▲ 더 좋아요</span>':'')+'</button>').join('')+'</div>';}
+ if(p.length){r+='<div class="ranks">'+p.map((x,i)=>'<button data-i="'+i+'" onmouseenter="pick('+i+')" onclick="pick('+i+')"><b>'+(i+1)+'위</b><span style="color:'+x.qc+'">'+x.name+'</span>'+(x.better?' <span class="better">▲ 더 좋아요</span>':'')+'<span class="w">'+x.where+'</span></button>').join('')+'</div>';}
  else r+='<p class="hint">비교할 후보가 없어요.</p>';
  r+='<div class="pair"><div><p class="lab">지금 낀 것</p>'+(s.cur?s.cur.html:'<p class="hint">비어 있어요</p>')+'</div><div id="pp"></div></div>';
  el.innerHTML=r; if(p.length) pick(0);
@@ -125,10 +129,41 @@ function show(k){cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList
 }
 function pick(i){const x=D[cur].picks[i];
  document.querySelectorAll('.ranks button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));
- document.getElementById('pp').innerHTML='<p class="lab">'+(i+1)+'위 추천</p>'+x.html+'<div class="src">구하는 곳: '+x.where+' · <a href="'+x.url+'" target="_blank" rel="noopener">Wowhead</a></div>';}
+ document.getElementById('pp').innerHTML='<p class="lab">'+(i+1)+'위 추천</p>'+x.html+x.diff+'<div class="src">구하는 곳: '+x.where+' · <a href="'+x.url+'" target="_blank" rel="noopener">Wowhead</a></div>';}
 const first=document.querySelector('.slot .up');
 show(first?first.parentNode.dataset.k:document.querySelector('.slot').dataset.k); show.ready=1;
 """
+
+
+EXTRA_LABEL = {"armor": "방어도", "dps": "초당 공격력", "rdps": "초당 공격력", "hit": "적중 %", "crit": "치명타 %",
+               "spell_hit": "주문 적중 %", "spell_crit": "주문 극대화 %", "ATTACK_POWER": "전투력",
+               "RANGED_ATTACK_POWER": "원거리 전투력", "SPELL_POWER": "주문력"}
+
+
+def stat_diff(new_pv, old_pv):
+    """착용하면 바뀌는 능력치: [(이름, 증감)] — 초록은 오름, 빨강은 내림."""
+    from gear_advice import stats_of
+    names = dict(EXTRA_LABEL)
+    for pv in (old_pv, new_pv):
+        for x in (pv or {}).get("stats") or []:
+            t = x.get("type") or {}
+            if t.get("type") and t.get("name"):
+                names[t["type"]] = t["name"]
+    a, b = stats_of(new_pv or {}), stats_of(old_pv or {})
+    out = []
+    for k in list(dict.fromkeys(list(b) + list(a))):
+        d = round((a.get(k) or 0) - (b.get(k) or 0), 1)
+        if abs(d) >= 0.05:
+            out.append((names.get(k, k), int(d) if d == int(d) else d))
+    return out
+
+
+def diff_html(diff):
+    if not diff:
+        return '<div class="diff"><p class="lab">착용하면</p><div class="hint">능력치 변화 없음</div></div>'
+    rows = "".join(f'<div class="{"plus" if d > 0 else "minus"}">{"+" if d > 0 else ""}{d} {html.escape(n)}</div>'
+                   for n, d in sorted(diff, key=lambda x: -x[1]))
+    return f'<div class="diff"><p class="lab">착용하면 바뀌는 능력치</p>{rows}</div>'
 
 
 def char_page(c, all_chars, updated):
@@ -147,8 +182,9 @@ def char_page(c, all_chars, updated):
         for p in (a["picks"] if a else [])[:3]:
             picks.append({"name": html.escape(p["name"]), "qc": QCSS.get(p.get("q"), "#fff"),
                           "html": tip_html(p["pv"], p.get("icon"), p.get("level"), p["url"]),
-                          "where": html.escape(p.get("where") or "자료 없음 (제작이나 필드 드롭일 수 있어요)"),
-                          "url": html.escape(p["url"]), "better": p["score"] > h["score"]})
+                          "where": html.escape(p.get("where") or "자료 없음"),
+                          "url": html.escape(p["url"]), "better": p["score"] > h["score"],
+                          "diff": diff_html(stat_diff(p["pv"], h["pv"]))})
         q = ((h["pv"].get("quality") or {}).get("type"))
         data[gk] = {"label": f'{label} · {html.escape(h["name"])}',
                     "cur": {"html": tip_html(h["pv"], h.get("icon"), None, h["url"])}, "picks": picks}
