@@ -129,7 +129,11 @@ def fetch_profile(slug):
     main = max(specs, key=lambda s: s.get("spentPoints", 0)) if specs else {}
     return {"slug": slug, "name": f'{c["name"]} {c.get("surname", "")}'.strip(), "level": c["level"],
             "cls": c["class"]["enum"], "cls_ko": c["class"]["name"], "spec": main.get("id", ""),
-            "spec_ko": main.get("name", ""), "faction": c["faction"]["enum"], "gear": c.get("gear") or {}}
+            "spec_ko": main.get("name", ""), "faction": c["faction"]["enum"], "gear": c.get("gear") or {},
+            "race_ko": (c.get("race") or {}).get("name", ""),
+            "render": (((c.get("render") or {}).get("foreground") or {}).get("url")
+                       or ((c.get("media") or {}).get("main-raw") or {}).get("url")),
+            "bg": ((c.get("render") or {}).get("background") or {}).get("url")}
 
 
 class Api:
@@ -241,7 +245,7 @@ def advise(api, ch, pool):
         icon = next((a["value"] for a in ((g.get("media") or {}).get("content") or {}).get("assets", [])
                      if a.get("key") == "icon"), None)
         cur.setdefault(slot, []).append({"name": g["name"], "score": round(score(stats_of(g), w), 1), "id": g["id"],
-                                         "pv": g, "icon": icon, "url": f"https://www.wowhead.com/forever/ko/item={g['id']}"})
+                                         "pv": g, "icon": icon, "gk": k, "url": f"https://www.wowhead.com/forever/ko/item={g['id']}"})
     # 무기: 지금 양손이면 양손끼리, 한손이면 한손끼리 비교
     cands = {}
     for it in pool:
@@ -316,7 +320,7 @@ def run(api=None):
     result = []
     for ch in chars:
         ch_pool = [it for it in pool.values() if (it.get("required_level") or 1) >= ch["level"] - 8]
-        result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction")} |
+        result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction", "race_ko", "render", "bg")} |
                       {"advice": advise(api, ch, ch_pool)})
     need = sorted({p["id"] for c in result for a in c["advice"] for p in a["picks"]})
     with ThreadPoolExecutor(8) as ex:
