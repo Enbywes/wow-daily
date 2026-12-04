@@ -54,6 +54,9 @@ WEAPONS = {  # 0 한손도끼 1 양손도끼 2 활 3 총 4 한손둔기 5 양손
     "WARLOCK": {7, 10, 15, 19}, "DRUID": {4, 5, 6, 10, 13, 15},
     "HUNTER": {0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18}, "WARRIOR": {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18},
 }
+# 한쪽 진영만 평판을 쌓을 수 있는 세력 (얼라이언스 / 호드)
+ALLIANCE_REP = {47, 54, 69, 72, 509, 730, 890, 930}
+HORDE_REP = {68, 76, 81, 510, 530, 729, 889, 911}
 CLASS_ID = {"WARRIOR": 1, "HUNTER": 3, "WARLOCK": 9, "DRUID": 11}
 
 SLOT_OF = {"HEAD": "head", "NECK": "neck", "SHOULDER": "shoulder", "CLOAK": "back", "CHEST": "chest", "ROBE": "chest",
@@ -186,6 +189,9 @@ def usable(it, ch):
     fac = ((req.get("faction") or {}).get("value") or {}).get("type")
     if fac and fac != ch["faction"]:
         return False
+    rep = ((req.get("reputation") or {}).get("faction") or {}).get("id")
+    if rep in (ALLIANCE_REP if ch["faction"] == "HORDE" else HORDE_REP):
+        return False
     return SLOT_OF.get(inv) is not None
 
 
@@ -213,7 +219,10 @@ def advise(api, ch, pool):
         if not st:
             continue
         s = score(st, w)
+        rq = (p.get("requirements") or {}).get("reputation") or {}
         cands.setdefault(slot, []).append({"id": it["id"], "name": it["name"], "rl": it.get("required_level"),
+                                            "sub": it["item_subclass"]["name"],
+                                            "rep": (rq.get("display_string") or "") if rq else "",
                                             "q": it["quality"]["type"], "score": round(s, 1),
                                             "bind": (p.get("binding") or {}).get("type"),
                                             "stats": {k: v for k, v in st.items() if w.get(k)}})
@@ -224,9 +233,10 @@ def advise(api, ch, pool):
         best = sorted([c for c in cands.get(slot, []) if c["id"] not in owned], key=lambda c: -c["score"])
         seen, picks = set(), []
         for c in best:
-            if c["name"] in seen:
+            key = json.dumps(c["stats"], sort_keys=True)
+            if c["name"] in seen or key in seen:
                 continue
-            seen.add(c["name"])
+            seen.update((c["name"], key))
             gain = c["score"] - worst["score"]
             if gain >= max(3, worst["score"] * 0.15):
                 picks.append({**c, "gain": round(gain, 1)})
@@ -257,9 +267,6 @@ def main():
     with ThreadPoolExecutor(8) as ex:
         fulls = dict(zip(ids, ex.map(api.item, ids)))
     pool = {i: f for i, f in fulls.items() if f}
-    for it in pool.values():
-        if any(w in (it.get("name") or "") for w in ("산악연대", "파멸단", "조언자의", "현자의", "경비병의", "역전용사의")):
-            print("REQ", it["id"], it["name"], json.dumps((it.get("preview_item") or {}).get("requirements"), ensure_ascii=False)[:300], file=sys.stderr)
     print("자세히 불러온 수", len(pool), file=sys.stderr)
     result = []
     for ch in chars:
