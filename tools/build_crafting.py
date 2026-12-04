@@ -21,7 +21,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 import gear_advice as ga  # noqa: E402
 
-PROFS = {197: ("tailoring", "재봉술", 2), 164: ("blacksmithing", "대장기술", 4), 202: ("engineering", "기계공학", 3)}
+PROFS = {197: ("tailoring", "재봉술", 2), 164: ("blacksmithing", "대장기술", 4), 202: ("engineering", "기계공학", 3),
+         165: ("leatherworking", "가죽세공", 1), 333: ("enchanting", "마법부여", 8), 171: ("alchemy", "연금술", 6)}
+BOOK = {"enchanting", "alchemy"}  # 장비가 거의 없어서 제조법 목록도 따로 담는 전문기술
 CLASS_KO = {"WARLOCK": "흑마법사", "DRUID": "조화 드루이드", "DRUID_feral": "야성 드루이드", "HUNTER": "사냥꾼", "WARRIOR": "전사"}
 QUAL_OK = ("UNCOMMON", "RARE", "EPIC", "LEGENDARY")
 
@@ -83,6 +85,7 @@ def main():
     t0 = time.time()
     # ── 1. 제작품 모으기 ──
     crafted = {}  # 아이템 id → {prof, skill, recipe:{...}}
+    book = []  # 마법부여·연금술 제조법 아이템 목록
     for pid, (key, ko, sub) in PROFS.items():
         tiers = (api.get(f"/data/wow/profession/{pid}").get("skill_tiers") or [])
         rids = []
@@ -114,9 +117,14 @@ def main():
             pv = p.get("preview_item") or {}
             rc = (pv.get("recipe") or {}).get("item") or {}
             ci = (rc.get("item") or {}).get("id")
+            skill = ((pv.get("requirements") or {}).get("skill") or {}).get("level")
+            if key in BOOK:
+                book.append({"id": p["id"], "prof": key, "name": p["name"], "skill": skill or 0,
+                             "desc": p.get("description") or pv.get("description") or "",
+                             "makes": rc.get("name"), "makes_id": ci,
+                             "q": (p.get("quality") or {}).get("type")})
             if not ci:
                 continue
-            skill = ((pv.get("requirements") or {}).get("skill") or {}).get("level")
             c = crafted.setdefault(ci, {"prof": key})
             c["prof"] = key
             c.setdefault("patterns", []).append({"id": p["id"], "name": p["name"], "skill": skill,
@@ -194,7 +202,8 @@ def main():
     out.sort(key=lambda o: (o["prof"], o["rl"], o["name"]))
     dest = os.path.join(ROOT, "data", "crafting.json")
     with open(dest, "w", encoding="utf-8") as f:
-        json.dump({"made": time.strftime("%Y-%m-%d"), "items": out}, f, ensure_ascii=False, separators=(",", ":"))
+        json.dump({"made": time.strftime("%Y-%m-%d"), "items": out,
+                   "book": sorted(book, key=lambda b: (b["prof"], b["skill"] or 0, b["name"] or ""))}, f, ensure_ascii=False, separators=(",", ":"))
     print("wrote", len(out), "good", len(good), "elapsed", int(time.time() - t0), file=sys.stderr)
 
 
