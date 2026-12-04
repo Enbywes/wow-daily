@@ -1,0 +1,30 @@
+name: 전문기술 자료 새로 만들기
+
+# 포에버 패치로 제작품이 바뀌었을 때 Actions 화면에서 직접 누른다(15분쯤 걸림).
+# data/crafting.json 을 새로 만들어 이 가지에 올리고, 다음 아침 실행 때 '전문기술' 탭에 반영된다.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pillow && python3 tools/build_crafting.py
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+      - name: 자료 올리기
+        run: |
+          git config user.name "wow-daily bot"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/crafting.json
+          git diff --cached --quiet || git commit -m "전문기술 자료 $(TZ=Asia/Seoul date +%F)"
+          git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push origin "HEAD:${GITHUB_REF_NAME}"

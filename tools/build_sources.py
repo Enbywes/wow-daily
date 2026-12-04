@@ -197,7 +197,8 @@ def main(qdb):
     out = {}
     for iid, it in items.items():
         cls = col(it, 12)
-        if cls not in (2, 4):
+        # 무기·방어구, 그리고 재봉·대장·기계·가죽 제조법(도안·도면·설계도)
+        if cls not in (2, 4) and not (cls == 9 and col(it, 13) in (1, 2, 3, 4)):
             continue
         src = []
         drops = col(it, 2) or []
