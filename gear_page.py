@@ -325,31 +325,43 @@ CRAFT_CSS = """
 .citem{background:var(--panel);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .lvl{font-size:13px;color:var(--gold)}
+.search{width:100%;padding:9px 12px;border-radius:8px;border:1px solid #333645;background:var(--panel);color:var(--txt);font:inherit;font-size:15px;margin:6px 0}
 .book .n{font-size:15px;font-weight:bold;text-decoration:none}
 .book .d{font-size:13px;color:var(--txt)}
 h2.sec{font-size:16px;margin:18px 0 8px}
 """
 
 CRAFT_JS = """
-let P=document.querySelector('[data-p].on').dataset.p, B='all', M='all'; const S=new Set();
-function show(e){
- if(e.dataset.p!==P) return false;
+// 버튼은 .chips 안에서만 찾는다(카드도 data-p·data-b·data-m 을 가지고 있어서 섞이면 카드를 누를 때 필터가 바뀜)
+const btn=a=>document.querySelectorAll('.chips button['+a+']');
+let P=document.querySelector('.chips button[data-p].on').dataset.p, B='all', M='all', Q='', G='good'; const S=new Set();
+const cards=[...document.querySelectorAll('.citem')];
+cards.forEach(e=>e._t=e.textContent.toLowerCase().replace(/\\s+/g,''));
+function show(e,g){
+ if(!Q && e.dataset.p!==P) return false;
+ if(g==='good' && !e.classList.contains('book') && !e.dataset.g) return false;
  const book=e.classList.contains('book');
  if(B!=='all'&&(book||e.dataset.b!==B)) return false;
  if(M!=='all'&&(book||e.dataset.m!==M)) return false;
  const st=(e.dataset.st||'').split(' ');
  for(const s of S) if(!st.includes(s)) return false;
+ if(Q && !e._t.includes(Q)) return false;
  return true;}
 function apply(){let n=0,nb=0;
- document.querySelectorAll('.citem').forEach(e=>{const v=show(e);e.style.display=v?'':'none';if(v){e.classList.contains('book')?nb++:n++;}});
+ cards.forEach(e=>{const v=show(e,G);e.style.display=v?'':'none';if(v){e.classList.contains('book')?nb++:n++;}});
  document.getElementById('booksec').style.display=nb?'':'none';
- document.getElementById('cnt').textContent=(n||nb)?('장비 '+n+'개'+(nb?' · 제조법 '+nb+'개':'')):'고른 조건에 맞는 제작품이 없어요';}
-function one(attr,set){document.querySelectorAll('['+attr+']').forEach(b=>b.onclick=()=>{set(b.getAttribute(attr));
- document.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b));apply()});}
-one('data-p',v=>P=v); one('data-b',v=>B=v); one('data-m',v=>M=v);
-document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;
+ let t=(Q?'모든 전문기술에서 ':'')+'장비 '+n+'개'+(nb?' · 제조법 '+nb+'개':'');
+ if(G==='good'){const all=cards.filter(e=>!e.classList.contains('book')&&show(e,'all')).length;
+  if(all>n) t=n||nb?t+' · 「모든 제작품」을 누르면 '+all+'개':'추천 기준에 드는 건 없어요. 「모든 제작품」을 누르면 '+all+'개 보여요';}
+ if(!n&&!nb&&!t.includes('모든 제작품')) t='고른 조건에 맞는 제작품이 없어요';
+ document.getElementById('cnt').textContent=t;}
+function one(attr,set){btn(attr).forEach(b=>b.onclick=()=>{set(b.getAttribute(attr));
+ btn(attr).forEach(x=>x.classList.toggle('on',x===b));apply()});}
+one('data-g',v=>G=v); one('data-p',v=>P=v); one('data-b',v=>B=v); one('data-m',v=>M=v);
+btn('data-s').forEach(b=>b.onclick=()=>{const k=b.dataset.s;
  if(k==='all'){S.clear();}else{S.has(k)?S.delete(k):S.add(k);}
- document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x.dataset.s==='all'?S.size===0:S.has(x.dataset.s)));apply()});
+ btn('data-s').forEach(x=>x.classList.toggle('on',x.dataset.s==='all'?S.size===0:S.has(x.dataset.s)));apply()});
+document.getElementById('q').oninput=e=>{Q=e.target.value.toLowerCase().replace(/\\s+/g,'');apply()};
 apply();
 """
 
@@ -429,7 +441,8 @@ def craft_card(o):
     for v in sorted(top_classes(o).values(), key=lambda v: v["rank"]):
         why.append(f'<span class="top">{html.escape(v["ko"])} 능력치 {v["rank"]}위 / {v["of"]}개</span>')
     url = f'https://www.wowhead.com/forever/ko/item={o["id"]}'
-    return (f'<div class="citem" data-p="{o["prof"]}" data-b="{band}" data-m="{mat_of(o)}" data-st="{stat_tags(o)}">'
+    g = ' data-g="1"' if is_good(o) else ""
+    return (f'<div class="citem" data-p="{o["prof"]}" data-b="{band}" data-m="{mat_of(o)}" data-st="{stat_tags(o)}"{g}>'
             f'<div class="lvl">착용 {o["rl"]}레벨 · 아이템 레벨 {o["ilvl"]} · {html.escape(slot)} {html.escape(o["sub"])}</div>'
             f'{tip_html(o["pv"], o.get("icon"), None, url)}<div class="why">{"".join(why)}</div>'
             f'<div class="recipe">{recipe_text(o)}</div></div>')
@@ -451,7 +464,7 @@ def write_crafting(updated=None):
     if not os.path.exists(CRAFT_PATH):
         return False
     data = json.load(open(CRAFT_PATH, encoding="utf-8"))
-    items = [o for o in data["items"] if is_good(o)]
+    items = data["items"]  # 추천 아닌 것도 넣고 '모든 제작품' 버튼으로 본다
     have = {o["prof"] for o in items} | {b["prof"] for b in data.get("book", [])}
     profs = [(k, v) for k, v in PROF_KO if k in have]
     pbtn = "".join(f'<button data-p="{k}" class="{"on" if i == 0 else ""}">{v}</button>' for i, (k, v) in enumerate(profs))
@@ -468,6 +481,8 @@ def write_crafting(updated=None):
 <style>{CSS}{TABS_CSS}{CRAFT_CSS}</style></head><body><main>
 <header><h1>⚒️ 만들면 좋은 제작품</h1><p>같은 착용 레벨(2레벨 아래까지) 같은 부위 아이템과 비교해 아이템 레벨이 상위 10%이거나 능력치가 3위 안인 것만 모았어요 · 호드 기준</p></header>
 {tabs("craft")}
+<input id="q" class="search" type="search" placeholder="🔍 이름·얻는 곳으로 찾기">
+<div class="chips"><span class="lab">보기</span><button data-g="good" class="on">⭐ 추천만</button><button data-g="all">모든 제작품</button></div>
 <div class="chips">{pbtn}</div><div class="chips">{bbtn}</div><div class="chips">{mbtn}</div><div class="chips">{sbtn}</div>
 <p class="hint">능력치는 여러 개 고르면 모두 가진 것만 보여요. 마법부여·연금술은 장비가 적어서 제조법 목록을 아래에 같이 보여 줘요.</p>
 <p class="hint" id="cnt"></p>
