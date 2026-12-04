@@ -1,4 +1,10 @@
 {
   "bot_name": "호드 전령",
-  "characters": ["주아란-야수", "honeyfist-warlock", "덕수리-노지미깡", "노랑-고래"]
+  "characters": [
+    "주아란-야수",
+    "honeyfist-warlock",
+    "덕수리-노지미깡",
+    "노랑-고래"
+  ],
+  "pages_url": "https://enbywes.github.io/wow-daily"
 }
