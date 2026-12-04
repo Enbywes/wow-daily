@@ -132,7 +132,7 @@
   "spec_points": "19/0/0",
   "main_spec": "야수",
   "honor_kills": 1,
-  "updated": "2026-12-04T10:41:37Z",
+  "updated": "2026-12-04T11:46:55Z",
   "stats": {
    "HEALTH": 1275,
    "MANA": 1185,
@@ -141,7 +141,7 @@
    "AGILITY": 91,
    "INTELLECT": 50,
    "STAMINA": 80,
-   "CRITICALSTRIKE": 3.8605,
+   "CRITICALSTRIKE": 3.9805,
    "HASTE": 0,
    "MASTERY": 0,
    "BONUSARMOR": 8,
@@ -153,8 +153,8 @@
    "SPELLPOWER": 0,
    "MANAREGEN": 63,
    "ARMOR": 662,
-   "DODGE": 7.7518992,
-   "PARRY": 4.48,
+   "DODGE": 7.831899,
+   "PARRY": 4.56,
    "BLOCK": 0,
    "SPIRIT": 52
   },
