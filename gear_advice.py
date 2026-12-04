@@ -258,7 +258,7 @@ def main():
         fulls = dict(zip(ids, ex.map(api.item, ids)))
     pool = {i: f for i, f in fulls.items() if f}
     for it in pool.values():
-        if any(w in it["name"] for w in ("산악연대", "파멸단", "조언자의", "현자의", "경비병의", "역전용사의")):
+        if any(w in (it.get("name") or "") for w in ("산악연대", "파멸단", "조언자의", "현자의", "경비병의", "역전용사의")):
             print("REQ", it["id"], it["name"], json.dumps((it.get("preview_item") or {}).get("requirements"), ensure_ascii=False)[:300], file=sys.stderr)
     print("자세히 불러온 수", len(pool), file=sys.stderr)
     result = []
