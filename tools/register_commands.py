@@ -1,0 +1,31 @@
+"""디스코드에 /전투정보실 명령을 등록한다 (처음 한 번, 캐릭터가 바뀌면 다시).
+
+GitHub Actions '디스코드 명령 등록' 워크플로가 돌린다.
+환경 변수 (GitHub Secrets): DISCORD_APP_ID, DISCORD_BOT_TOKEN
+"""
+import json
+import os
+import urllib.request
+from pathlib import Path
+
+CONFIG = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text(encoding="utf-8"))
+app_id = os.environ["DISCORD_APP_ID"].strip()
+token = os.environ["DISCORD_BOT_TOKEN"].strip()
+
+choices = [{"name": s.replace("-", " "), "value": s} for s in CONFIG["characters"]][:25]
+commands = [{
+    "name": "전투정보실",
+    "description": "친구들 캐릭터 카드와 '내 아이템 보기' 링크를 보여 줘요",
+    "type": 1,
+    "options": [{
+        "type": 3, "name": "캐릭터", "description": "한 명만 보려면 고르세요 (비우면 모두)",
+        "required": False, "choices": choices,
+    }],
+}]
+req = urllib.request.Request(
+    f"https://discord.com/api/v10/applications/{app_id}/commands",
+    data=json.dumps(commands).encode(), method="PUT",
+    headers={"Authorization": f"Bot {token}", "Content-Type": "application/json",
+             "User-Agent": "DiscordBot (https://github.com/Enbywes/wow-daily, 1.0)"})
+with urllib.request.urlopen(req, timeout=30) as r:
+    print("등록 완료:", [c["name"] for c in json.load(r)])
