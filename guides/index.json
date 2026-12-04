@@ -4,5 +4,10 @@
  {"id": "mulgore-horde", "name": "멀고어", "side": "호드", "min": 1, "max": 14, "bundles": 5, "file": "mulgore-horde.html"},
  {"id": "silverpine-horde", "name": "은빛소나무 숲", "side": "호드", "min": 10, "max": 22, "bundles": 5, "file": "silverpine-horde.html"},
  {"id": "barrens-horde", "name": "불모의 땅", "side": "호드", "min": 10, "max": 27, "bundles": 8, "file": "barrens-horde.html"},
+ {"id": "stonetalon-horde", "name": "돌발톱 산맥", "side": "호드", "min": 17, "max": 29, "bundles": 5, "file": "stonetalon-horde.html"},
+ {"id": "ashenvale-horde", "name": "잿빛 골짜기", "side": "호드", "min": 19, "max": 30, "bundles": 3, "file": "ashenvale-horde.html"},
+ {"id": "hillsbrad-horde", "name": "힐스브래드 구릉지", "side": "호드", "min": 20, "max": 32, "bundles": 5, "file": "hillsbrad-horde.html"},
+ {"id": "needles-horde", "name": "버섯구름 봉우리", "side": "호드", "min": 25, "max": 35, "bundles": 4, "file": "needles-horde.html"},
+ {"id": "desolace-horde", "name": "잊혀진 땅", "side": "호드", "min": 30, "max": 40, "bundles": 5, "file": "desolace-horde.html"},
  {"id": "stranglethorn-horde", "name": "가시덤불 골짜기", "side": "호드", "min": 30, "max": 47, "bundles": 8, "file": "stranglethorn-horde.html"}
 ]
