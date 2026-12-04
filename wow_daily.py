@@ -219,9 +219,20 @@ def make_card_image(ch, prev, path):
     X = 690
     d.text((X, 40), ch["name"], font=_font(54), fill=ccol, stroke_width=2, stroke_fill=(0, 0, 0))
     lv_d = (ch["level"] - p["level"]) if p.get("level") else 0
+    ilvl = ch.get("avg_ilvl")
     d.text((X, 112), f'{ch["level"]}레벨', font=_font(44), fill=WHITE)
+    lvx = X + d.textlength(f'{ch["level"]}레벨', font=_font(44)) + 20
     if lv_d > 0:
-        d.text((X + 170, 118), f"▲ +{lv_d}업!", font=_font(36), fill=GREEN)
+        t = f"▲ +{lv_d}업!"
+        d.text((lvx, 118), t, font=_font(36), fill=GREEN)
+        lvx += d.textlength(t, font=_font(36)) + 20
+    if ilvl:
+        il_d = ilvl - p["avg_ilvl"] if p.get("avg_ilvl") else 0
+        t = f"템렙 {ilvl:.1f}"
+        d.text((lvx, 120), t, font=_font(34), fill=GOLD)
+        if round(il_d, 1):
+            d.text((lvx + d.textlength(t, font=_font(34)) + 10, 124), f"+{il_d:.1f}" if il_d > 0 else f"{il_d:.1f}",
+                   font=_font(26), fill=GREEN if il_d > 0 else (230, 100, 90))
     d.text((X, 172), f'{ch["race"]} {ch["class"]}', font=_font(30, False), fill=GREY)
     spec = f'특성 {ch["spec_points"]}' + (f' {ch["main_spec"]}' if ch["main_spec"] else "")
     d.text((X, 210), spec, font=_font(30, False), fill=GREY)
@@ -233,9 +244,6 @@ def make_card_image(ch, prev, path):
     yy += 30
 
     rows = []
-    ilvl = ch.get("avg_ilvl")
-    if ilvl:
-        rows.append(("평균 템렙", f"{ilvl:.1f}", ilvl - p["avg_ilvl"] if p.get("avg_ilvl") else 0, 1))
     caster = (ch["stats"].get("SPELLPOWER") or 0) > (ch["stats"].get("ATTACKPOWER") or 0)
     keys = [("SPELLPOWER", "주문력"), ("ATTACKPOWER", "전투력")] if caster else [("ATTACKPOWER", "전투력"), ("SPELLPOWER", "주문력")]
     keys += [("CRITICALSTRIKE", "치명타"), ("HEALTH", "생명력"), ("MANA", "마나"), ("ARMOR", "방어도"),
@@ -356,6 +364,10 @@ def main():
             print(f"{slug}: {e}", file=sys.stderr)
             failed.append(slug.replace("-", " "))
     cache = item_levels([g for c in chars for g in c["gear_ids"]])
+    for ch in chars:
+        lv = [cache[str(i)] for i in ch["gear_ids"] if str(i) in cache]
+        if lv:
+            ch["avg_ilvl"] = round(sum(lv) / len(lv), 2)
     cards_dir = ROOT / "cards"
     cards_dir.mkdir(exist_ok=True)
     for n, ch in enumerate(chars):
