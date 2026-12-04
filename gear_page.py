@@ -220,7 +220,116 @@ def write_site(result):
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8") as f:
         f.write(f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>호드 전령 아이템 보기</title>
-<style>{CSS}</style></head><body><main><header><h1>⚔️ 호드 전령 · 내 아이템 보기</h1><p>{updated} 기준</p></header>
+<style>{CSS}{TABS_CSS}</style></head><body><main><header><h1>⚔️ 호드 전령 · 내 아이템 보기</h1><p>{updated} 기준</p></header>
+{tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
 <div class="cards" style="margin-top:14px">{links}</div>{FOOT}</main></body></html>""")
     with open(os.path.join(SITE, ".nojekyll"), "w") as f:
         f.write("")
+    write_crafting()
+
+
+# ── 전문기술 탭 ─────────────────────────────────────────
+CRAFT_PATH = os.path.join(ROOT, "data", "crafting.json")
+PROF_KO = [("tailoring", "🧵 재봉술"), ("blacksmithing", "🔨 대장기술"), ("engineering", "⚙️ 기계공학")]
+BANDS = [(1, 19), (20, 29), (30, 39), (40, 49), (50, 60)]
+SLOT_NAME = {"head": "머리", "neck": "목", "shoulder": "어깨", "back": "망토", "chest": "가슴", "wrist": "손목",
+             "hand": "손", "waist": "허리", "leg": "다리", "foot": "발", "finger": "반지", "trinket": "장신구",
+             "offhand": "보조장비", "weapon1h": "한손 무기", "weapon2h": "양손 무기", "ranged": "원거리"}
+
+TABS_CSS = """
+.tabs{display:flex;gap:8px;margin:10px 0 4px}
+.tabs a{padding:7px 14px;border-radius:8px;background:var(--panel);text-decoration:none;font-weight:bold;border:1px solid #333645}
+.tabs a.on{border-color:var(--gold);color:var(--gold)}
+"""
+
+CRAFT_CSS = """
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+.chips button{padding:6px 12px;border:1px solid #333645;border-radius:999px;background:var(--panel);color:var(--txt);font:inherit;font-size:14px;cursor:pointer}
+.chips button.on{border-color:var(--gold);color:var(--gold)}
+.why{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}
+.why span{font-size:12px;padding:2px 8px;border-radius:999px;background:#2a2d38;color:var(--txt)}
+.why span.top{background:#3a2a10;color:var(--up)}
+.recipe{font-size:13px;color:var(--dim)}
+.recipe b{color:var(--txt);font-weight:normal}
+.citem{background:var(--panel);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
+.clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.lvl{font-size:13px;color:var(--gold)}
+"""
+
+CRAFT_JS = """
+let P=document.querySelector('[data-p].on').dataset.p, B='all';
+function apply(){document.querySelectorAll('.citem').forEach(e=>{e.style.display=(e.dataset.p===P&&(B==='all'||e.dataset.b===B))?'':'none'});
+ const n=[...document.querySelectorAll('.citem')].filter(e=>e.style.display!=='none').length;
+ document.getElementById('cnt').textContent=n?n+'개':'이 구간에는 눈에 띄는 제작품이 없어요';}
+document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{P=b.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));apply()});
+document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{B=b.dataset.b;document.querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('on',x===b));apply()});
+apply();
+"""
+
+
+def tabs(on):
+    return (f'<div class="tabs"><a class="{"on" if on == "gear" else ""}" href="index.html">🧰 내 아이템</a>'
+            f'<a class="{"on" if on == "craft" else ""}" href="crafting.html">⚒️ 전문기술</a></div>')
+
+
+def is_good(o):
+    """같은 레벨대 같은 부위에서 아이템 레벨 3위 안, 또는 친구 직업 하나라도 능력치 3위 안 (비교 대상 5개 이상)."""
+    if o["peers"] >= 5 and o["ilvl_rank"] <= 3:
+        return True
+    return any(v["rank"] <= 3 and v["of"] >= 5 for v in o["cls"].values())
+
+
+def recipe_text(o):
+    from gear_advice import where
+    if o["patterns"]:
+        parts = []
+        for p in o["patterns"][:2]:
+            w = where(p["id"], "HORDE") or "구하는 곳 자료 없음 (필드 드롭이나 새 상인일 수 있어요)"
+            sk = f' · 숙련도 {p["skill"]}' if p.get("skill") else ""
+            url = f'https://www.wowhead.com/forever/ko/item={p["id"]}'
+            parts.append(f'<a href="{url}" target="_blank" rel="noopener"><b>{html.escape(p["name"])}</b></a>{sk}<br>'
+                         f'{html.escape(w)}')
+        return "도안: " + "<br>".join(parts)
+    return "도안: <b>기술 전문가(트레이너)에게 배움</b>"
+
+
+def craft_card(o):
+    band = next((f"{lo}-{hi}" for lo, hi in BANDS if lo <= o["rl"] <= hi), "50-60")
+    slot = SLOT_NAME.get(o["slot"].split(":")[0], o["inv"])
+    why = []
+    if o["peers"] >= 5 and o["ilvl_rank"] <= 3:
+        why.append(f'<span class="top">같은 레벨 {html.escape(slot)} {o["peers"]}개 중 아이템 레벨 {o["ilvl_rank"]}위</span>')
+    for v in sorted(o["cls"].values(), key=lambda v: v["rank"]):
+        if v["rank"] <= 3 and v["of"] >= 5:
+            why.append(f'<span class="top">{html.escape(v["ko"])} 능력치 {v["rank"]}위 / {v["of"]}개</span>')
+    url = f'https://www.wowhead.com/forever/ko/item={o["id"]}'
+    return (f'<div class="citem" data-p="{o["prof"]}" data-b="{band}"><div class="lvl">착용 {o["rl"]}레벨 · '
+            f'아이템 레벨 {o["ilvl"]} · {html.escape(slot)} {html.escape(o["sub"])}</div>'
+            f'{tip_html(o["pv"], o.get("icon"), None, url)}<div class="why">{"".join(why)}</div>'
+            f'<div class="recipe">{recipe_text(o)}</div></div>')
+
+
+def write_crafting(updated=None):
+    if not os.path.exists(CRAFT_PATH):
+        return False
+    data = json.load(open(CRAFT_PATH, encoding="utf-8"))
+    items = [o for o in data["items"] if is_good(o)]
+    updated = updated or data.get("made", "")
+    pbtn = "".join(f'<button data-p="{k}" class="{"on" if i == 0 else ""}">{v}</button>' for i, (k, v) in enumerate(PROF_KO))
+    bbtn = '<button data-b="all" class="on">전체</button>' + "".join(
+        f'<button data-b="{lo}-{hi}">{lo}~{hi}</button>' for lo, hi in BANDS)
+    cards = "".join(craft_card(o) for o in items)
+    page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>전문기술 추천 제작품</title>
+<style>{CSS}{TABS_CSS}{CRAFT_CSS}</style></head><body><main>
+<header><h1>⚒️ 만들면 좋은 제작품</h1><p>같은 착용 레벨(2레벨 아래까지) 같은 부위 아이템과 비교해 아이템 레벨이나 능력치가 3위 안인 것만 모았어요 · 호드 기준</p></header>
+{tabs("craft")}
+<div class="chips">{pbtn}</div><div class="chips">{bbtn}</div><p class="hint" id="cnt"></p>
+<div class="clist">{cards}</div>
+<footer>능력치 순위는 우리 친구들 직업(흑마법사·드루이드·사냥꾼·전사) 가중치로 매긴 어림값이에요. 무작위 능력치(…의 올빼미 등) 아이템과 API에 없는 포에버 신규 아이템은 비교에서 빠질 수 있어요. 자료 {html.escape(data.get("made", ""))} 기준.<br>
+아이템 정보: Blizzard Battle.net API · 도안 구하는 곳: <a href="https://github.com/Questie/QuestieDB">QuestieDB</a> 포에버 자료(GPLv3) · 아이템 링크: Wowhead</footer>
+<script>{CRAFT_JS}</script></main></body></html>"""
+    os.makedirs(SITE, exist_ok=True)
+    with open(os.path.join(SITE, "crafting.html"), "w", encoding="utf-8") as f:
+        f.write(page)
+    return True

@@ -30,14 +30,17 @@ def retry(fn, *a, tries=4):
     for k in range(tries):
         try:
             return fn(*a)
-        except Exception as e:  # 429 등
-            if k == tries - 1:
+        except Exception as e:  # 429·시간 초과 등. 404(API에 없는 아이템)는 다시 묻지 않는다
+            if "404" in str(e) or k == tries - 1:
                 print("fail", a, e, file=sys.stderr)
                 return None
             time.sleep(1.5 * (k + 1))
 
 
 class Api(ga.Api):
+    def search(self, **params):
+        return retry(lambda: ga.Api.search(self, **params)) or []
+
     def item(self, iid):
         if iid not in self.cache:
             self.cache[iid] = retry(lambda i: self.get(f"/data/wow/item/{i}"), iid)
@@ -138,7 +141,7 @@ def main():
                     pool[it["id"]] = it
     print("pool search", len(pool), "elapsed", int(time.time() - t0), file=sys.stderr)
     need = [i for i in pool if i not in api.cache]
-    with ThreadPoolExecutor(10) as ex:
+    with ThreadPoolExecutor(16) as ex:
         list(ex.map(api.item, need))
     full = {i: api.cache.get(i) for i in pool}
     full = {i: it for i, it in full.items() if it and slot_key(it)}
