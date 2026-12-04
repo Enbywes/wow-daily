@@ -156,7 +156,7 @@ def previous_record(today):
 def build_embed(ch, prev, ilvl_cache):
     p = prev.get(ch["slug"]) or {}
     lv_d = (ch["level"] - p["level"]) if p.get("level") else 0
-    title_lv = f'**{ch["level"]}레벨**' + (f" (+{lv_d} ⬆)" if lv_d > 0 else "")
+    title_lv = f'**{ch["level"]}레벨**' + (f" 🔥 +{lv_d}업! 피가 끓는다" if lv_d > 0 else "")
     lines = [title_lv, f'{ch["race"]} {ch["class"]} · {ch["faction"]}']
     if ch["guild"]:
         lines.append(f'길드 <{ch["guild"]}>')
@@ -178,7 +178,7 @@ def build_embed(ch, prev, ilvl_cache):
     if stat_parts:
         lines.append(("📈 " if not first_day else "") + " · ".join(stat_parts))
     elif not first_day:
-        lines.append("능력치 변화 없음")
+        lines.append("😤 오늘은 숨 고르는 날")
     if ch["honor_kills"]:
         lines.append(f'명예 킬 {ch["honor_kills"]:,}' + delta_txt(ch["honor_kills"], p.get("honor_kills")))
     footer = ""
@@ -215,11 +215,11 @@ def main():
         if lv_d > 0 and (best is None or lv_d > best[1]):
             best = (ch["name"], lv_d)
     days = "월화수목금토일"[now.weekday()]
-    content = f"⚔️ **{now.month}월 {now.day}일({days}) 아침 전투정보실**"
+    content = f"⚔️ **호드를 위하여! {now.month}월 {now.day}일({days}) 아침 전투 보고**"
     if best:
-        content += f"\n🏆 어제보다 가장 많이 오른 사람: **{best[0]}** (+{best[1]}레벨)"
+        content += f"\n🏆 오늘의 용사: **{best[0]}** (+{best[1]}레벨)"
     if failed:
-        content += f"\n⚠️ 못 불러온 캐릭터: {', '.join(failed)}"
+        content += f"\n⚠️ 정찰 실패: {', '.join(failed)}"
     payload = {"username": CONFIG.get("bot_name", "전투정보실 BOT"), "content": content, "embeds": embeds[:10]}
 
     HIST.mkdir(parents=True, exist_ok=True)
