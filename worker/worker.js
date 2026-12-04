@@ -127,6 +127,15 @@ export default {
       const o = opts.find((x) => x.focused) || {};
       return json({ type: 8, data: { choices: await guideChoices(base, o.value) } });
     }
+    if (i.type === 2 && i.data.name === "도움말") {
+      const g = await guideAnswer(base, "");
+      const list = g.flags ? "" : "\n" + g.content.replace(/^.*\n/, "");
+      return json({ type: 4, data: { content:
+        "📯 **호드 전령** 명령어\n" +
+        "• `/전투정보실` 친구들 캐릭터 카드 (캐릭터 칸에서 한 명만 고르기)\n" +
+        "• `/가이드 듀로타` 지역 가이드와 지도 (레벨 숫자를 치면 맞는 지역)\n" +
+        "• `/도움말` 이 안내" + (list ? "\n\n**지역 가이드**" + list : "") } });
+    }
     if (i.type === 2 && i.data.name === "가이드") {
       const opt = opts.find((o) => o.name === "지역");
       return json({ type: 4, data: await guideAnswer(base, opt && opt.value) });
