@@ -55,7 +55,9 @@
    15462
   ],
   "avatar": "https://render.worldofwarcraft.com/forever-kr/character/6785/177/1898417-avatar.jpg",
-  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/177/1898417-main-raw.png"
+  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/177/1898417-main-raw.png",
+  "bg": "https://render.worldofwarcraft.com/profile-backgrounds/v2/armory_bg_race_tauren.jpg",
+  "avg_ilvl": 22.86
  },
  "honeyfist-warlock": {
   "slug": "honeyfist-warlock",
@@ -116,7 +118,9 @@
    9448
   ],
   "avatar": "https://render.worldofwarcraft.com/forever-kr/character/6785/128/13950592-avatar.jpg",
-  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/128/13950592-main-raw.png"
+  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/128/13950592-main-raw.png",
+  "bg": "https://render.worldofwarcraft.com/profile-backgrounds/v2/armory_bg_race_undead.jpg",
+  "avg_ilvl": 31.5
  },
  "덕수리-노지미깡": {
   "slug": "덕수리-노지미깡",
@@ -175,7 +179,9 @@
    270032
   ],
   "avatar": "https://render.worldofwarcraft.com/forever-kr/character/6785/166/17439910-avatar.jpg",
-  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/166/17439910-main-raw.png"
+  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/166/17439910-main-raw.png",
+  "bg": "https://render.worldofwarcraft.com/profile-backgrounds/v2/armory_bg_race_troll.jpg",
+  "avg_ilvl": 14.17
  },
  "노랑-고래": {
   "slug": "노랑-고래",
@@ -230,6 +236,8 @@
    270003
   ],
   "avatar": "https://render.worldofwarcraft.com/forever-kr/character/6785/226/18267874-avatar.jpg",
-  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/226/18267874-main-raw.png"
+  "render": "https://render.worldofwarcraft.com/forever-kr/character/6785/226/18267874-main-raw.png",
+  "bg": "https://render.worldofwarcraft.com/profile-backgrounds/v2/armory_bg_race_tauren.jpg",
+  "avg_ilvl": 18.25
  }
 }
