@@ -13,6 +13,8 @@ on:
 
 permissions:
   contents: write
+  pages: write
+  id-token: write
 
 concurrency:
   group: daily
@@ -21,13 +23,23 @@ concurrency:
 jobs:
   post:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    environment:
+      name: github-pages
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: sudo apt-get install -y -qq fonts-noto-cjk >/dev/null && pip install -q pillow
+      - name: 내 아이템 보기 페이지 만들기
+        # 실패해도 아침 글은 올라가게 한다
+        continue-on-error: true
+        timeout-minutes: 12
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python gear_advice.py
       - name: 전투정보실 읽고 디스코드에 올리기
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
@@ -42,3 +54,13 @@ jobs:
           git add data
           git diff --cached --quiet || git commit -m "기록 $(TZ=Asia/Seoul date +%F)"
           git pull --rebase -q origin main && git push
+      - name: 페이지 올리기 준비
+        if: hashFiles('site/index.html') != ''
+        continue-on-error: true
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+      - name: 페이지 올리기 (GitHub Pages)
+        if: hashFiles('site/index.html') != ''
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
