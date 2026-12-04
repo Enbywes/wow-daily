@@ -1,0 +1,339 @@
+"""장비 추천 (우리 방식).
+
+친구마다 직업·주 특성·레벨과 지금 낀 장비(공식 전투정보실)를 읽고,
+블리자드 API로 '지금 낄 수 있는' 포에버 아이템을 찾아 능력치 점수로 비교한다.
+
+점수 = 능력치 × 가중치의 합 (+ 무기 초당 공격력 × 무기 가중치)
+가중치는 그 특성의 주 능력치 1점을 1.0으로 둔 값이다. 근거는 WEIGHTS 옆 설명에 적었다.
+
+구하는 곳은 QuestieDB(https://github.com/Questie/QuestieDB, GPLv3) 자료로 만든 data/item_sources.json 에서 붙인다.
+한계: API에 없는 포에버 신규 아이템은 후보에서 빠진다. 제작·필드 드롭은 구하는 곳이 비어 있을 수 있다.
+임의 접미사 아이템(…의 올빼미 등)은 API에 능력치가 없어 후보에서 빠진다.
+"""
+import base64
+import json
+import os
+import re
+import sys
+import time
+import urllib.parse
+import urllib.request
+
+from wow_daily import ARMORY, UA, CONFIG, http_get
+
+API = "https://kr.api.blizzard.com"
+NS = "static-forever-kr"
+
+# ── 가중치 ─────────────────────────────────────────────
+# 키: 아이템 능력치 이름. "dps" = 근접 무기 초당 공격력, "rdps" = 원거리 무기(활·총·석궁·마법봉) 초당 공격력.
+# hit/crit/spell_hit/spell_crit 는 1%당 값.
+WEIGHTS = {
+    # 흑마법사: 암흑 주문 피해가 전부. 지능은 마나, 체력은 생명력 전환과 생존이라 렙업 중 꽤 쓸모 있음.
+    # 마법봉은 렙업 중 막타용이라 조금 쳐 줌. 근접 무기 공격력은 안 씀.
+    "WARLOCK": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0,
+                "BONUS_STAT_FIRE_DAMAGE_DONE": 0.3, "INTELLECT": 0.35, "STAMINA": 0.5, "SPIRIT": 0.25,
+                "MANA_REGENERATION": 1.0, "spell_hit": 10, "spell_crit": 8, "rdps": 0.4},
+    # 야성 드루이드(표범): 힘 1 = 전투력 2, 민첩 1 = 전투력 1 + 치명타 조금 → 둘 다 1.0.
+    # 변신 중에는 무기 공격력이 안 쓰여서 0.
+    "DRUID_feral": {"STRENGTH": 1.0, "AGILITY": 1.0, "ATTACK_POWER": 0.5, "STAMINA": 0.4, "INTELLECT": 0.1,
+                    "SPIRIT": 0.05, "armor": 0.02, "hit": 10, "crit": 10},
+    "DRUID": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.7,
+              "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.5, "INTELLECT": 0.5, "STAMINA": 0.4, "SPIRIT": 0.3,
+              "MANA_REGENERATION": 1.0, "spell_crit": 8, "spell_hit": 8},
+    # 사냥꾼: 원거리 무기 공격력이 피해의 대부분이라 크게(2.5). 민첩이 주 능력치, 힘은 안 씀.
+    "HUNTER": {"AGILITY": 1.0, "RANGED_ATTACK_POWER": 0.45, "ATTACK_POWER": 0.45, "STAMINA": 0.4,
+               "INTELLECT": 0.25, "SPIRIT": 0.1, "armor": 0.01, "rdps": 2.5, "dps": 0.2, "hit": 10, "crit": 10},
+    # 전사(렙업 중 방어 특성): 무기 공격력이 렙업 속도를 정함(2.0). 힘이 주, 체력·방어도로 버팀.
+    "WARRIOR": {"STRENGTH": 1.0, "AGILITY": 0.6, "STAMINA": 0.8, "ATTACK_POWER": 0.5, "armor": 0.03,
+                "DEFENSE_SKILL_RATING": 1.0, "dps": 2.0, "rdps": 0.1, "hit": 10, "crit": 10},
+}
+
+# 직업별로 낄 수 있는 방어구(item_subclass id: 1 천, 2 가죽, 3 사슬, 4 판금, 6 방패)와 무기
+ARMOR = {"WARLOCK": {1}, "DRUID": {1, 2}, "HUNTER": {1, 2, 3}, "WARRIOR": {1, 2, 3, 4, 6}}
+ARMOR_AT_40 = {"HUNTER": 3, "WARRIOR": 4}  # 40레벨부터 배우는 갑옷
+WEAPONS = {  # 0 한손도끼 1 양손도끼 2 활 3 총 4 한손둔기 5 양손둔기 6 장창 7 한손검 8 양손검 10 지팡이 13 장착무기 15 단검 16 투척 18 석궁 19 마법봉
+    "WARLOCK": {7, 10, 15, 19}, "DRUID": {4, 5, 6, 10, 13, 15},
+    "HUNTER": {0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18}, "WARRIOR": {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18},
+}
+# 한쪽 진영만 평판을 쌓을 수 있는 세력 (얼라이언스 / 호드)
+ALLIANCE_REP = {47, 54, 69, 72, 509, 730, 890, 930}
+HORDE_REP = {68, 76, 81, 510, 530, 729, 889, 911}
+CLASS_ID = {"WARRIOR": 1, "HUNTER": 3, "WARLOCK": 9, "DRUID": 11}
+
+SLOT_OF = {"HEAD": "head", "NECK": "neck", "SHOULDER": "shoulder", "CLOAK": "back", "CHEST": "chest", "ROBE": "chest",
+           "WRIST": "wrist", "HAND": "hand", "WAIST": "waist", "LEGS": "leg", "FEET": "foot", "FINGER": "finger",
+           "TRINKET": "trinket", "HOLDABLE": "offhand", "SHIELD": "offhand", "WEAPONOFFHAND": "offhand",
+           "WEAPON": "weapon1h", "WEAPONMAINHAND": "weapon1h", "TWOHWEAPON": "weapon2h",
+           "RANGED": "ranged", "RANGEDRIGHT": "ranged", "THROWN": "ranged"}
+SLOT_KO = {"head": "머리", "neck": "목", "shoulder": "어깨", "back": "망토", "chest": "가슴", "wrist": "손목", "hand": "손",
+           "waist": "허리", "leg": "다리", "foot": "발", "finger": "반지", "trinket": "장신구", "offhand": "보조장비",
+           "weapon": "주무기", "ranged": "원거리"}
+
+PCT = [  # 효과 문장 → 1%당 능력치
+    (re.compile(r"주문.*?극대화.*?(\d+)%"), "spell_crit"),
+    (re.compile(r"주문.*?적중.*?(\d+)%"), "spell_hit"),
+    (re.compile(r"치명타.*?(\d+)%"), "crit"),
+    (re.compile(r"적중.*?(\d+)%"), "hit"),
+]
+FLAT = [
+    (re.compile(r"원거리 전투력이 (\d+)"), "RANGED_ATTACK_POWER"),
+    (re.compile(r"전투력이 (\d+)"), "ATTACK_POWER"),
+    (re.compile(r"암흑 계열.*?최대 (\d+)"), "BONUS_STAT_SHADOW_DAMAGE_DONE"),
+    (re.compile(r"화염 계열.*?최대 (\d+)"), "BONUS_STAT_FIRE_DAMAGE_DONE"),
+    (re.compile(r"자연 계열.*?최대 (\d+)"), "BONUS_STAT_NATURE_DAMAGE_DONE"),
+    (re.compile(r"모든 주문.*?피해.*?최대 (\d+)"), "SPELL_POWER"),
+]
+
+
+def stats_of(it):
+    """아이템(전투정보실 장비 또는 API preview_item)에서 능력치 사전을 만든다."""
+    s = {}
+    for x in it.get("stats") or []:
+        t = (x.get("type") or {}).get("type")
+        if t:
+            s[t] = s.get(t, 0) + x.get("value", 0)
+    for sp in it.get("spells") or []:
+        d = sp.get("description") or ""
+        if not d.startswith("착용 효과"):
+            continue
+        for rx, k in PCT + FLAT:
+            m = rx.search(d)
+            if m:
+                s[k] = s.get(k, 0) + int(m.group(1))
+                break
+    arm = (it.get("armor") or {}).get("value")
+    if arm:
+        s["armor"] = arm
+    dps = ((it.get("weapon") or {}).get("dps") or {}).get("value")
+    if dps:
+        inv = (it.get("inventory_type") or {}).get("type")
+        s["rdps" if inv in ("RANGED", "RANGEDRIGHT", "THROWN") else "dps"] = dps
+    return s
+
+
+def score(stats, w):
+    return sum(v * w.get(k, 0) for k, v in stats.items())
+
+
+def weights_for(cls, spec_id):
+    if cls == "DRUID" and "feral" in (spec_id or ""):
+        return WEIGHTS["DRUID_feral"]
+    return WEIGHTS.get(f"{cls}_{spec_id}") or WEIGHTS[cls]
+
+
+def fetch_profile(slug):
+    html = http_get(ARMORY + urllib.parse.quote(slug))
+    m = re.search(r"characterProfileInitialState = ([\s\S]*?);?\s*</script>", html)
+    c = json.loads(m.group(1))["character"]
+    specs = c.get("specs") or []
+    main = max(specs, key=lambda s: s.get("spentPoints", 0)) if specs else {}
+    return {"slug": slug, "name": f'{c["name"]} {c.get("surname", "")}'.strip(), "level": c["level"],
+            "cls": c["class"]["enum"], "cls_ko": c["class"]["name"], "spec": main.get("id", ""),
+            "spec_ko": main.get("name", ""), "faction": c["faction"]["enum"], "gear": c.get("gear") or {}}
+
+
+class Api:
+    def __init__(self):
+        cid, sec = os.environ["BLIZZARD_CLIENT_ID"], os.environ["BLIZZARD_CLIENT_SECRET"]
+        req = urllib.request.Request("https://oauth.battle.net/token", data=b"grant_type=client_credentials",
+                                     headers={"Authorization": "Basic " + base64.b64encode(f"{cid}:{sec}".encode()).decode(),
+                                              "User-Agent": UA})
+        self.token = json.loads(urllib.request.urlopen(req, timeout=30).read())["access_token"]
+        self.cache = {}
+
+    def get(self, path, **params):
+        q = urllib.parse.urlencode({**params, "namespace": NS, "locale": "ko_KR"})
+        return json.loads(http_get(f"{API}{path}?{q}", {"Authorization": f"Bearer {self.token}"}))
+
+    def search(self, **params):
+        out, page = [], 1
+        while True:
+            j = self.get("/data/wow/search/item", _pageSize=1000, _page=page, orderby="id", **params)
+            out += [r["data"] for r in j.get("results", [])]
+            if page >= j.get("pageCount", 1):
+                return out
+            page += 1
+
+    def icon(self, iid):
+        try:
+            m = self.get(f"/data/wow/media/item/{iid}")
+            return next((a["value"] for a in m.get("assets", []) if a["key"] == "icon"), None)
+        except Exception:
+            return None
+
+    def item(self, iid):
+        if iid not in self.cache:
+            try:
+                self.cache[iid] = self.get(f"/data/wow/item/{iid}")
+            except Exception:
+                self.cache[iid] = None
+        return self.cache[iid]
+
+
+def usable(it, ch):
+    """이 캐릭터가 지금 낄 수 있는 아이템인가."""
+    cls, lvl = ch["cls"], ch["level"]
+    if not it.get("is_equippable") or (it.get("quality") or {}).get("type") in ("POOR", "COMMON", "ARTIFACT", "HEIRLOOM"):
+        return False
+    rl = it.get("required_level") or 1
+    if rl > lvl:
+        return False
+    cid, sub = it["item_class"]["id"], it["item_subclass"]["id"]
+    inv = it["inventory_type"]["type"]
+    if cid == 4:
+        if inv in ("CLOAK", "NECK", "FINGER", "TRINKET", "HOLDABLE"):
+            pass
+        elif sub not in ARMOR[cls] or (sub == ARMOR_AT_40.get(cls) and lvl < 40):
+            return False
+    elif cid == 2:
+        if sub not in WEAPONS[cls]:
+            return False
+    else:
+        return False
+    req = (it.get("preview_item") or {}).get("requirements") or {}
+    pc = (req.get("playable_classes") or {}).get("links")
+    if pc and CLASS_ID[cls] not in [x.get("id") for x in pc]:
+        return False
+    fac = ((req.get("faction") or {}).get("value") or {}).get("type")
+    if fac and fac != ch["faction"]:
+        return False
+    rep = ((req.get("reputation") or {}).get("faction") or {}).get("id")
+    if rep in (ALLIANCE_REP if ch["faction"] == "HORDE" else HORDE_REP):
+        return False
+    return SLOT_OF.get(inv) is not None
+
+
+SOURCES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "item_sources.json")
+SOURCES = json.load(open(SOURCES_PATH, encoding="utf-8")) if os.path.exists(SOURCES_PATH) else {}
+
+
+def where(iid, faction):
+    """구하는 곳 한 줄 (자료: QuestieDB, GPLv3)."""
+    side = "H" if faction == "HORDE" else "A"
+    parts = []
+    for s in SOURCES.get(str(iid), []):
+        if s.get("side") and side not in s["side"]:
+            continue
+        z = f' ({s["zone"]})' if s.get("zone") else ""
+        if s["t"] == "drop":
+            parts.append(f'{s["name"]}{z} 처치')
+        elif s["t"] == "world":
+            parts.append(f'필드 드롭{" · " + s["zone"] if s.get("zone") else ""}')
+        elif s["t"] == "vendor":
+            parts.append(f'상인 {s["name"]}{z}')
+        elif s["t"] == "quest":
+            parts.append(f'퀘스트 「{s["name"]}」{z}' if s.get("name") else f"퀘스트 보상{z}")
+        elif s["t"] == "object":
+            parts.append("필드 드롭·보물상자")
+    return " / ".join(dict.fromkeys(parts))
+
+
+def advise(api, ch, pool):
+    w = weights_for(ch["cls"], ch["spec"])
+    gear = ch["gear"]
+    cur = {}  # 슬롯 → [(이름, 점수)]
+    for k, g in gear.items():
+        if not isinstance(g, dict) or k in ("shirt", "tabard"):
+            continue
+        slot = {"leftFinger": "finger", "rightFinger": "finger", "leftTrinket": "trinket", "rightTrinket": "trinket"}.get(k, k)
+        if slot == "weapon":
+            slot = "weapon2h" if g["inventory_type"]["type"] == "TWOHWEAPON" else "weapon1h"
+        icon = next((a["value"] for a in ((g.get("media") or {}).get("content") or {}).get("assets", [])
+                     if a.get("key") == "icon"), None)
+        cur.setdefault(slot, []).append({"name": g["name"], "score": round(score(stats_of(g), w), 1), "id": g["id"],
+                                         "pv": g, "icon": icon, "url": f"https://www.wowhead.com/forever/ko/item={g['id']}"})
+    # 무기: 지금 양손이면 양손끼리, 한손이면 한손끼리 비교
+    cands = {}
+    for it in pool:
+        if not usable(it, ch):
+            continue
+        slot = SLOT_OF[it["inventory_type"]["type"]]
+        if slot not in cur:
+            continue
+        p = it.get("preview_item") or {}
+        st = stats_of(p)
+        if not st:
+            continue
+        s = score(st, w)
+        rq = (p.get("requirements") or {}).get("reputation") or {}
+        cands.setdefault(slot, []).append({"id": it["id"], "name": it["name"], "rl": it.get("required_level"),
+                                            "sub": it["item_subclass"]["name"],
+                                            "rep": (rq.get("display_string") or "") if rq else "",
+                                            "q": it["quality"]["type"], "score": round(s, 1),
+                                            "bind": (p.get("binding") or {}).get("type"),
+                                            "stats": {k: v for k, v in st.items() if w.get(k)},
+                                            "pv": p, "level": it.get("level")})
+    out = []
+    for slot, have in cur.items():
+        worst = min(have, key=lambda x: x["score"])
+        owned = {x["id"] for x in have}
+        best = sorted([c for c in cands.get(slot, []) if c["id"] not in owned], key=lambda c: -c["score"])
+        seen, picks = set(), []
+        for c in best:
+            key = json.dumps(c["stats"], sort_keys=True)
+            if c["name"] in seen or key in seen:
+                continue
+            seen.update((c["name"], key))
+            gain = c["score"] - worst["score"]
+            picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"]),
+                          "url": f"https://www.wowhead.com/forever/ko/item={c['id']}"})
+            if len(picks) == 3:
+                break
+        out.append({"slot": SLOT_KO.get(slot.replace("weapon1h", "weapon").replace("weapon2h", "weapon"), slot),
+                    "key": slot, "now": worst, "have": have, "picks": picks, "pool": len(cands.get(slot, []))})
+    order = ["head", "neck", "shoulder", "back", "chest", "wrist", "hand", "waist", "leg", "foot", "finger", "trinket",
+             "weapon2h", "weapon1h", "offhand", "ranged"]
+    out.sort(key=lambda a: order.index(a["key"]) if a["key"] in order else 99)
+    return out
+
+
+def run(api=None):
+    """친구들 추천을 만들어 돌려준다. 아이템 하나하나 불러오는 데 몇 분 걸린다."""
+    from concurrent.futures import ThreadPoolExecutor
+    api = api or Api()
+    chars = []
+    for i, slug in enumerate(CONFIG["characters"]):
+        if i:
+            time.sleep(2)
+        try:
+            chars.append(fetch_profile(slug))
+        except Exception as e:
+            print(f"{slug}: {e}", file=sys.stderr)
+    if not chars:
+        return []
+    lvl_min = max(1, min(c["level"] for c in chars) - 8)
+    lvl_max = max(c["level"] for c in chars)
+    pool = {}
+    for cid in (2, 4):
+        for it in api.search(**{"required_level": f"[{lvl_min},{lvl_max}]", "item_class.id": str(cid)}):
+            pool[it["id"]] = it
+    # 검색 결과는 이름이 여러 언어 묶음이라, 아이템을 하나씩 한국어로 다시 불러 온다
+    ids = [i for i in pool if (pool[i].get("quality") or {}).get("type") not in ("POOR", "COMMON")]
+    with ThreadPoolExecutor(8) as ex:
+        fulls = dict(zip(ids, ex.map(api.item, ids)))
+    pool = {i: f for i, f in fulls.items() if f}
+    print("후보 아이템", len(pool), file=sys.stderr)
+    result = []
+    for ch in chars:
+        ch_pool = [it for it in pool.values() if (it.get("required_level") or 1) >= ch["level"] - 8]
+        result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction")} |
+                      {"advice": advise(api, ch, ch_pool)})
+    need = sorted({p["id"] for c in result for a in c["advice"] for p in a["picks"]})
+    with ThreadPoolExecutor(8) as ex:
+        icons = dict(zip(need, ex.map(api.icon, need)))
+    for c in result:
+        for a in c["advice"]:
+            for p in a["picks"]:
+                p["icon"] = icons.get(p["id"])
+    return result
+
+
+def main():
+    result = run()
+    import gear_page
+    gear_page.write_site(result)
+    print("pages", len(result), file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

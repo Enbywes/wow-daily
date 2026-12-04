@@ -299,11 +299,15 @@ def build_embed(ch, prev, ilvl_cache):
         return f"**{fmt(v, digits)}**" + delta_txt(v, ps.get(key), digits)
 
     link = ARMORY + urllib.parse.quote(ch["slug"])
+    gear_link = ""
+    base = CONFIG.get("pages_url")
+    if base and (ROOT / "site" / f'{ch["slug"]}.html').exists():
+        gear_link = f'\n🧰 [내 아이템 보기]({base.rstrip("/")}/{urllib.parse.quote(ch["slug"] + ".html")})'
     desc = f'### {ch["level"]}레벨' + (f"  🔥 +{lv_d}업! 피가 끓는다" if lv_d > 0 else "")
     desc += f'\n{ch["race"]} {ch["class"]} · 특성 {ch["spec_points"]}' + (f' ({ch["main_spec"]})' if ch["main_spec"] else "")
     if ch["guild"]:
         desc += f'\n🛡️ <{ch["guild"]}>'
-    desc += f"\n🔗 [전투정보실에서 보기]({link})"
+    desc += f"\n🔗 [전투정보실에서 보기]({link})" + gear_link
     if not first_day and lv_d <= 0 and not any(
             delta_txt(ch["stats"].get(k), ps.get(k), d) for k, _, d in STATS):
         desc += "\n😤 오늘은 숨 고르는 날"
@@ -348,7 +352,7 @@ def build_embed(ch, prev, ilvl_cache):
     if ch.get("card_file"):
         # 그림 안에 정보가 다 들어 있으니 카드 글은 짧게
         embed["description"] = (f'**{ch["level"]}레벨**' + (f"  🔥 +{lv_d}업!" if lv_d > 0 else "")
-                                + f"\n🔗 [전투정보실에서 보기]({link})")
+                                + f"\n🔗 [전투정보실에서 보기]({link})" + gear_link)
         embed.pop("fields", None)
         embed.pop("footer", None)
         embed.pop("thumbnail", None)
