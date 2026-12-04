@@ -1,22 +1,39 @@
-name: 디스코드 명령 등록
+name: 디스코드 봇 올리기
 
-# 손으로 한 번 돌리면 디스코드에 /전투정보실 명령이 생긴다 (캐릭터 목록이 바뀌면 다시 돌리기)
+# main 에 봇 코드가 바뀌어 합쳐지면 저절로:
+#  1) Cloudflare Worker 에 새 코드 배포 (Secrets: CLOUDFLARE_API_TOKEN 이 있을 때)
+#  2) 디스코드에 /전투정보실, /가이드, /도움말 명령 등록 (Secrets: DISCORD_BOT_TOKEN 이 있을 때)
+# 손으로 돌려도 된다: Actions → 디스코드 봇 올리기 → Run workflow
 on:
+  push:
+    branches: [main]
+    paths: ["worker/**", "tools/register_commands.py", "config.json", ".github/workflows/register-commands.yml"]
   workflow_dispatch:
 
 permissions:
   contents: read
 
 jobs:
-  register:
+  deploy:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
+    env:
+      HAS_CF: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
     steps:
       - uses: actions/checkout@v4
+      - name: Cloudflare Worker 배포
+        if: env.HAS_CF == 'true'
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          workingDirectory: worker
+      - name: Cloudflare 열쇠가 없으면 알려 주기
+        if: env.HAS_CF != 'true'
+        run: echo "CLOUDFLARE_API_TOKEN(GitHub Secrets)이 없어서 Worker 배포는 건너뜀"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - env:
-          DISCORD_APP_ID: ${{ secrets.DISCORD_APP_ID }}
+      - name: 디스코드 명령 등록
+        env:
           DISCORD_BOT_TOKEN: ${{ secrets.DISCORD_BOT_TOKEN }}
         run: python tools/register_commands.py

@@ -1,7 +1,7 @@
 """디스코드에 /전투정보실, /가이드, /도움말 명령을 등록한다 (처음 한 번, 캐릭터가 바뀌면 다시).
 
 GitHub Actions '디스코드 명령 등록' 워크플로가 돌린다.
-환경 변수 (GitHub Secrets): DISCORD_APP_ID, DISCORD_BOT_TOKEN
+환경 변수 (GitHub Secrets): DISCORD_BOT_TOKEN. 앱 ID는 config.json 의 discord_app_id (공개 값)
 """
 import json
 import os
@@ -9,8 +9,11 @@ import urllib.request
 from pathlib import Path
 
 CONFIG = json.loads((Path(__file__).resolve().parent.parent / "config.json").read_text(encoding="utf-8"))
-app_id = os.environ["DISCORD_APP_ID"].strip()
-token = os.environ["DISCORD_BOT_TOKEN"].strip()
+app_id = (os.environ.get("DISCORD_APP_ID") or str(CONFIG.get("discord_app_id", ""))).strip()
+token = (os.environ.get("DISCORD_BOT_TOKEN") or "").strip()
+if not token or not app_id:
+    print("DISCORD_BOT_TOKEN(GitHub Secrets)이 아직 없어서 명령 등록은 건너뜀")
+    raise SystemExit(0)
 
 choices = [{"name": s.replace("-", " "), "value": s} for s in CONFIG["characters"]][:25]
 commands = [{

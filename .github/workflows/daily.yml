@@ -4,6 +4,10 @@ on:
   schedule:
     # 22:40 UTC = 한국 07:40. GitHub 예약 실행은 보통 몇~수십 분 늦게 시작해서 8시 무렵 올라간다.
     - cron: "40 22 * * *"
+  # main 에 새 코드가 합쳐지면 사이트(내 아이템 보기·가이드·명령용 카드)를 다시 만든다. 디스코드에는 안 올림.
+  push:
+    branches: [main]
+    paths-ignore: ["data/history/**", "README.md", "worker/**"]
   workflow_dispatch:
     inputs:
       dry_run:
@@ -48,7 +52,7 @@ jobs:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
           BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
           BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
-          DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
+          DRY_RUN: ${{ (github.event_name == 'push' || inputs.dry_run) && '1' || '0' }}
         run: python wow_daily.py
       - name: 오늘 기록 저장
         run: |
