@@ -167,7 +167,8 @@ def char_page(c, all_chars, updated):
     blob = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     return f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>
-<style>{CSS}{DOLL_CSS}</style></head><body><main>
+<style>{CSS}{DOLL_CSS}{TABS_CSS}</style></head><body><main>
+{tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
 <header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} · {updated} 기준</p></header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
 <div class="bottom">{bottom}</div><p class="hint">▲ 표시는 더 좋은 아이템이 있는 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p></div>
@@ -277,11 +278,27 @@ def ilvl_top(o):
     return o["peers"] >= 5 and o.get("ilvl_below", 0) >= 0.9
 
 
+MAIN_ARMOR = {"WARLOCK": lambda rl: {1}, "DRUID": lambda rl: {1, 2}, "DRUID_feral": lambda rl: {2},
+              "HUNTER": lambda rl: {2} if rl < 40 else {3}, "WARRIOR": lambda rl: {3} if rl < 40 else {4}}
+
+
+def fits(cls, o):
+    """그 직업이 보통 입는 재질인가 (천옷은 흑마·드루이드만, 판금은 40부터 전사 등). 망토·반지·무기는 모두."""
+    part = o["slot"].split(":")
+    if len(part) < 2 or part[1].startswith("w"):
+        return True
+    return int(part[1]) in MAIN_ARMOR[cls](o["rl"])
+
+
+def top_classes(o):
+    return {k: v for k, v in o["cls"].items() if v["rank"] <= 3 and v["of"] >= 5 and fits(k, o)}
+
+
 def is_good(o):
     """아이템 레벨이 같은 레벨대 상위 10%, 또는 친구 직업 하나라도 능력치 3위 안 (비교 대상 5개 이상)."""
     if ilvl_top(o):
         return True
-    return any(v["rank"] <= 3 and v["of"] >= 5 for v in o["cls"].values())
+    return bool(top_classes(o))
 
 
 def recipe_text(o):
@@ -305,8 +322,8 @@ def craft_card(o):
     if ilvl_top(o):
         why.append(f'<span class="top">아이템 레벨이 같은 레벨 {html.escape(slot)} {o["peers"]}개 중 '
                    f'{round(o["ilvl_below"] * 100)}%보다 높음</span>')
-    for v in sorted(o["cls"].values(), key=lambda v: v["rank"]):
-        if v["rank"] <= 3 and v["of"] >= 5:
+    for v in sorted(top_classes(o).values(), key=lambda v: v["rank"]):
+        if True:
             why.append(f'<span class="top">{html.escape(v["ko"])} 능력치 {v["rank"]}위 / {v["of"]}개</span>')
     url = f'https://www.wowhead.com/forever/ko/item={o["id"]}'
     return (f'<div class="citem" data-p="{o["prof"]}" data-b="{band}"><div class="lvl">착용 {o["rl"]}레벨 · '
