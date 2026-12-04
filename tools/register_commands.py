@@ -1,4 +1,4 @@
-"""디스코드에 /전투정보실 명령을 등록한다 (처음 한 번, 캐릭터가 바뀌면 다시).
+"""디스코드에 /전투정보실, /가이드 명령을 등록한다 (처음 한 번, 캐릭터가 바뀌면 다시).
 
 GitHub Actions '디스코드 명령 등록' 워크플로가 돌린다.
 환경 변수 (GitHub Secrets): DISCORD_APP_ID, DISCORD_BOT_TOKEN
@@ -20,6 +20,14 @@ commands = [{
     "options": [{
         "type": 3, "name": "캐릭터", "description": "한 명만 보려면 고르세요 (비우면 모두)",
         "required": False, "choices": choices,
+    }],
+}, {
+    "name": "가이드",
+    "description": "지역 퀘스트 가이드 링크를 보여 줘요",
+    "type": 1,
+    "options": [{
+        "type": 3, "name": "지역", "description": "지역 이름이나 레벨 (비우면 목록 전체)",
+        "required": False, "autocomplete": True,
     }],
 }]
 req = urllib.request.Request(
