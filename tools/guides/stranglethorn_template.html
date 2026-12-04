@@ -1,0 +1,243 @@
+<title>가시덤불 골짜기 동선</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby, a friend's quest map for one jungle zone
+   IDEA the in-game quest map: numbered areas where each quest's targets live
+   PICTURE the zone (shape traced from every spawn point) with per-quest numbered areas
+   COLOUR jungle green band, warm paper, Horde red accent, distinct quest colours
+   TYPE Do Hyeon display + Noto Sans KR text
+   LAYOUT laptop: sticky map left, bundle list right; phone: bundle chips + sticky map, list below */
+:root{color-scheme:light dark;--bg:light-dark(#f4efe2,#11160f);--paper:light-dark(#fffdf6,#181f18);--ink:light-dark(#1c2318,#ece6d4);--mute:light-dark(#5a6250,#a6ab97);--line:light-dark(#ddd3bb,#2c372b);--jungle:#1f5a32;--red:#b3261e;--sand:light-dark(#efe1b3,#4a4330);--gold:#d39a14}
+:root[data-theme=light]{color-scheme:light}
+:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.pad{padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px))}
+.hero{background:var(--jungle);color:#f4f0e0;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 24px);padding-bottom:18px}
+.hero .in{max-width:1280px;margin:0 auto;display:grid;gap:14px}
+@media(min-width:900px){.hero .in{grid-template-columns:auto 1fr;align-items:end;column-gap:40px}}
+h1{font:400 clamp(30px,5vw,46px)/1.05 "Do Hyeon",sans-serif;margin:0}
+.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.fact{background:rgba(255,255,255,.09);border-radius:10px;padding:8px 10px}
+.fact b{display:block;font:400 22px/1.1 "Do Hyeon";color:#fff;white-space:nowrap}
+.fact span{font-size:12.5px;color:#cfdcc4;line-height:1.3;display:block}
+@media(max-width:520px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.main{max-width:1280px;margin:0 auto;display:grid;gap:18px;padding-block:16px 40px}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,11fr) minmax(0,10fr);align-items:start}.panel{position:sticky;top:10px}}
+.panel{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:8px;z-index:5}
+@media(max-width:899px){.panel{position:sticky;top:env(safe-area-inset-top,0px);box-shadow:0 6px 14px rgba(0,0,0,.12)}}
+.chips{display:flex;gap:6px;overflow-x:auto;scroll-snap-type:x mandatory;padding:2px 2px 8px}
+.chip{flex:none;scroll-snap-align:start;border:1px solid var(--line);background:var(--bg);color:var(--ink);border-radius:999px;padding:6px 12px;font:600 14px "Noto Sans KR";cursor:pointer;min-height:38px;white-space:nowrap}
+.chip i{font-style:normal;display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font:400 15px "Do Hyeon";margin-right:5px;vertical-align:-1px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.fig{position:relative;aspect-ratio:601/668;width:min(100%,calc(80vh*601/668));margin:0 auto;border-radius:10px;overflow:hidden;background:#2b2418}
+@media(max-width:899px){.fig{width:min(100%,calc(50vh*601/668))}}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+svg text{paint-order:stroke;stroke:rgba(255,253,246,.92);stroke-width:3px;font-family:"Noto Sans KR",sans-serif;font-weight:600}
+.legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin:6px 4px 0}
+.legend b{color:var(--ink)}
+.cardhead h2{font:400 28px/1.15 "Do Hyeon";margin:0}
+.cardhead .sub{color:var(--mute);font-size:14px;margin-top:2px}
+.vtag{display:inline-block;font:600 12.5px "Noto Sans KR";color:#fff;border-radius:6px;padding:2px 8px;margin-bottom:6px}
+.tip{background:var(--sand);border-radius:10px;padding:10px 12px;margin:10px 0 12px;font-size:15px}
+ul.q{list-style:none;margin:0;padding:0;background:var(--paper);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.q li{display:grid;grid-template-columns:auto auto 1fr auto;gap:10px;align-items:start;padding:10px 12px;cursor:pointer}
+.q li+li{border-top:1px solid var(--line)}
+.q li.focus{background:color-mix(in srgb,var(--gold) 16%,transparent)}
+.qn{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;color:#fff;font:400 17px "Do Hyeon";margin-top:1px}
+.q input{width:22px;height:22px;margin:3px 0 0;accent-color:var(--jungle)}
+.lv{font:700 12.5px/1 "Noto Sans KR";border:1px solid var(--line);border-radius:6px;padding:5px 6px;white-space:nowrap;margin-top:2px}
+.nm{font-weight:700}
+.nm a{text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.d{font-size:14px;color:var(--mute)}
+.co{white-space:nowrap;color:var(--ink)}
+.tag{display:inline-block;font-size:12px;font-weight:600;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.t-party{background:var(--red);color:#fff}.t-bb{background:var(--sand);color:light-dark(#4a3c10,#efe1b3)}.t-later{background:var(--line)}
+.q li.done .nm,.q li.done .d{opacity:.45;text-decoration:line-through}
+.navrow{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.btn{font:600 14px "Noto Sans KR";background:var(--paper);color:var(--ink);border:1px solid var(--line);border-radius:10px;padding:10px 14px;cursor:pointer;min-height:44px}
+.steps{margin:0;padding:0;list-style:none;background:var(--paper);border:1px solid var(--line);border-radius:14px}
+.steps li{padding:12px 14px 12px 52px;position:relative}
+.steps li+li{border-top:1px solid var(--line)}
+.steps li::before{content:attr(data-n);position:absolute;left:14px;top:12px;width:26px;height:26px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:400 17px "Do Hyeon"}
+.foot{font-size:13px;color:var(--mute);max-width:1280px;margin:0 auto;padding-bottom:36px}
+.foot ul{padding-left:18px;margin:6px 0 12px}
+</style>
+
+<header class="hero pad"><div class="in">
+ <h1>가시덤불 골짜기<br>호드 퀘스트 동선</h1>
+ <div class="facts">
+  <div class="fact"><b>30레벨</b><span>처음 가기 좋은 때</span></div>
+  <div class="fact"><b>30~45</b><span>이 지역 퀘스트</span></div>
+  <div class="fact"><b>8묶음</b><span>같은 곳에서 끝나는 퀘스트끼리</span></div>
+  <div class="fact"><b>3번 방문</b><span>30→37 · 38→43 · 42→47</span></div>
+ </div>
+</div></header>
+
+<div class="main pad">
+ <aside class="panel">
+  <div class="chips" id="chips" role="tablist" aria-label="묶음 고르기"></div>
+  <div class="fig" id="fig"></div>
+  <div class="legend" id="legend"></div>
+ </aside>
+ <section id="detail" aria-live="polite"></section>
+</div>
+
+<div class="foot pad">
+ <b>다른 지역으로 이어지는 퀘스트</b>
+ <ul><li>트롤베인 (37, 님보야) → 아라시 고원 해머폴</li><li>가라앉은 보물 (40, 함장 시혼) → 아라시 고원</li><li>준엄한 메시지 (42, 님보야) → 동부 내륙지</li><li>크레이블을 위한 소문, 고블린 후원 3 → 버섯구름 봉우리</li><li>트란렉 (45, 크라젝) → 가젯잔</li></ul>
+ 자료: 몹·물건 위치, 레벨, 퀘스트 주는 사람은 QuestieDB 와우 포에버 데이터(GPLv3). 지도 그림은 와우 포에버 게임 지도(© Blizzard Entertainment)를 이어 붙인 것이에요. 포에버에서 바뀐 퀘스트는 실제 게임이 맞아요. 퀘스트 이름을 누르면 와우헤드로 가요.
+ <br><button class="btn" id="reset" type="button" style="margin-top:10px">체크 모두 지우기</button>
+</div>
+
+<script>
+{
+const SP=__SPOTS__;const MAPURI='__MAP__';
+const ALIAS={599:595};
+const QC=['#e4572e','#2a7fd4','#f2b705','#8e44ad','#13a89e','#d6336c','#5c940d','#f08c00','#364fc7','#868e96'];
+const B=[
+ {n:1,v:1,c:'#2e7a44',t:'네싱워리 캠프 둘레',lv:'30~34',sub:'네싱워리 원정대 (35, 11) 주변',
+  tip:'1단계 호랑이·퓨마, 강가 악어, 수정 조각은 캠프 근처에서. 2단계 호랑이·퓨마와 랩터 1단계는 서쪽(26~30, 12~16)에서 한 번에 끝내요. 바로 옆이 2번 묶음이에요.',
+  q:[[583,'정글 탐험',30,'바닐 스톤팟 → 헤멧 네싱워리. 캠프 안에서 말만 걸면 끝'],
+     [185,'호랑이 사냥법 1',31,'새끼 가시덤불 호랑이 10'],
+     [190,'퓨마 사냥법 1',31,'새끼 퓨마 10'],
+     [575,'민물 악어 가죽',31,'민물악어 가죽 2','bb'],
+     [201,'야영지 조사',32,'캠프에 오면 끝, 반납은 무법항 크라젝','bb'],
+     [605,'노래하는 수정 조각',35,'바실리스크에게서 10개. 캠프 북쪽이 가까워요','bb'],
+     [186,'호랑이 사냥법 2',33,'가시덤불 호랑이 10'],
+     [191,'퓨마 사냥법 2',33,'퓨마 10'],
+     [194,'랩터 사냥법 1',34,'가시덤불랩터 10']]},
+ {n:2,v:1,c:'#3d6e8f',t:'북서쪽 붉은머리부족 폐허',lv:'33~37',sub:'트롤 폐허 (22~27, 8~13)',
+  tip:'어금니·귀·목걸이는 같은 트롤에서 나와요. 셋 다 들고 가세요. 어금니를 그롬골에 내면 인간사냥꾼이 열리니 한 번 더 들어가요. 소설 쪽지(푸른 언덕)도 여기서 많이 나와요.',
+  q:[[581,'예니쿠 수색',34,'님보야(그롬골) · 붉은머리부족의 어금니 9'],
+     [189,'붉은머리부족의 귀',35,'케복(무법항) · 귀 15','bb'],
+     [596,'피묻은 뼈목걸이',37,'킨윌레이(그롬골) · 25개, 잘 안 나와서 천천히'],
+     [582,'인간사냥꾼',37,'예니쿠 수색 다음 · 인간사냥꾼의 쭈그러든 해골 20'],
+     [338,'가시덤불 골짜기의 푸른 언덕',40,'트롤이 떨어뜨리는 쪽지로 1~4장 → 바닐 스톤팟. 경매장에서 사도 돼요','later']]},
+ {n:3,v:1,c:'#7a5a1e',t:'그롬골 북동쪽 강과 호수',lv:'35~38',sub:'그롬골 (32, 28)에서 북동쪽',
+  tip:'랩터 2단계(10)와 그롬골 방어(15)는 같은 채찍꼬리랩터라 25마리를 한자리에서. 호수 둘레의 악어, 투자개발회사, 코즐의 사물함도 한 바퀴에 묶여요.',
+  q:[[195,'랩터 사냥법 2',36,'채찍꼬리랩터 10'],
+     [568,'그롬골 방어 1',36,'사령관 아그로고쉬 · 채찍꼬리랩터 15 (같은 랩터)'],
+     [577,'무쇠턱 악어 가죽',36,'민물 악어 가죽 다음 · 5개','bb'],
+     [213,'적대적 탈취',36,'케복 · 투자개발회사 지질학자의 연마된 수정 8','bb'],
+     [1182,'고블린 후원',37,'부두주임 로즈길 → 남작 레빌가즈 · 코즐의 사물함 설계도','bb'],
+     [187,'호랑이 사냥법 3',35,'덩치큰 가시덤불 호랑이 10'],
+     [188,'호랑이 사냥법 4',37,'신달을 잡아 앞발'],
+     [569,'그롬골 방어 2',37,'모쉬오그일족 투사 10, 의술사 5'],
+     [629,'썩은내 산호초',37,'킨윌레이 · 바닷속 방랑자 그리렉의 서판 조각. 숨 조심'],
+     [628,'덩치큰 바다악어 가죽',38,'무쇠턱 악어 다음 · 정예 바다악어','party']]},
+ {n:4,v:2,c:'#a06a10',t:'정글 한가운데 큰 고양이',lv:'38~43',sub:'그림자퓨마 무리 (39, 37)와 (48, 24)',
+  tip:'퓨마 3단계와 모크타르딘의 마법 1은 같은 그림자퓨마·암호랑이예요. 바그테라와 뱅갈라시는 정예라 친구와 함께.',
+  q:[[192,'퓨마 사냥법 3',38,'그림자퓨마 10'],
+     [570,'모크타르딘의 마법 1',38,'예언자 모크타르딘(그롬골) · 그림자퓨마 발톱 8 + 암호랑이 송곳니 1'],
+     [193,'퓨마 사냥법 4',40,'정예 바그테라의 송곳니','party'],
+     [208,'대단한 사냥꾼',43,'호랑이·퓨마·랩터 4단계 뒤 · 정예 야수왕 뱅갈라시','party']]},
+ {n:5,v:2,c:'#8a3f8f',t:'구루바시 투기장 가는 길',lv:'40~44',sub:'투기장 (30, 47) 둘레',
+  tip:'랩터 3단계와 모크타르딘의 마법 2는 같은 줄무늬정글랩터예요. 투기장 상자 시간(세 시간마다)에는 사람이 몰리니 피해 가요.',
+  q:[[196,'랩터 사냥법 3',41,'줄무늬정글랩터 10'],
+     [572,'모크타르딘의 마법 2',41,'줄무늬정글랩터 깃털 10 (같은 랩터)'],
+     [197,'랩터 사냥법 4',43,'정예 테디스의 발톱','party'],
+     [600,'투자개발회사 채광',41,'수정 조각 다음 · 투자개발회사 갱부의 노래하는 파란 수정 10','bb']]},
+ {n:6,v:2,c:'#2f6f6a',t:'안개계곡 고릴라와 잔질',lv:'41~45',sub:'안개계곡 (33, 65), 잔질 무리 (38, 56)',
+  tip:'덩치큰 안개계곡고릴라 하나로 세 퀘스트(내장, 힘줄, 송곳니)가 같이 차요. 의술사 운바그와(35, 60)가 바로 옆이에요.',
+  q:[[606,'겁쟁이',41,'"바다늑대" 맥킨리(무법항) · 고릴라 내장 5 → 겁쟁이 필립','bb'],
+     [571,'모크타르딘의 마법 3',41,'덩치큰 고릴라의 힘줄 1 (같은 고릴라)'],
+     [349,'가시덤불 골짜기의 열병',45,'의술사 운바그와 · 고릴라 송곳니. 끝에 모크를 불러 잡음','party'],
+     [621,'잔질의 비법',44,'크랭크 피즐버브 · 잔질 트롤·나가의 혼합물 12','bb'],
+     [609,'빚 돌려받기',44,'겁쟁이 다음 · 마우리, 존존, 처키','bb']]},
+ {n:7,v:3,c:'#b3261e',t:'동쪽 백골가루부족 폐허와 오우거 언덕',lv:'41~47',sub:'발리아마·지아타자이·줄맘웨 폐허, 모쉬오그 언덕 (50, 29)',
+  tip:'먼저 북서 폐허에서 간줄라·네즐뤼크 머리카락(이제 쉬움)을 구해 그롬골 가마솥에 넣어요. 그다음 동쪽 폐허 세 곳을 돌며 해골·어금니·목걸이를 한꺼번에. 오우거 언덕은 친구와 함께.',
+  q:[[584,'붉은머리부족의 머리카락',41,'인간사냥꾼 다음 · 북서 폐허의 간줄라, 네즐뤼크'],
+     [209,'백골가루부족 어금니',42,'케복 · 18개','bb'],
+     [598,'부서진 뼈목걸이',42,'피묻은 뼈목걸이 다음 · 25개'],
+     [585,'네즐뤼크와의 대화',40,'가마솥 · 폐허 세 곳의 전리품 해골'],
+     [586,'간줄라와의 대화',46,'사냥꾼 8, 인간사냥꾼 6, 광전사 4 + 학살자 아나텍'],
+     [589,'고동치는 푸른 수정',45,'무쇠턱 바실리스크에게서 3개'],
+     [613,'마우리의 의족 열기',44,'빚 돌려받기 다음 · 정예 모쉬오그의 마우리의 열쇠','party'],
+     [591,'마음의 눈',46,'정예 마이조스 · 끝나면 예니쿠 구출로','party']]},
+ {n:8,v:3,c:'#1f6fa8',t:'남서 바닷가 나가와 붉은해적단',lv:'42~47',sub:'나가 (26, 62), 해적 캠프와 남쪽 끝',
+  tip:'아키리스 갈대와 모크타르딘의 마법 4는 같은 나가 탐험가예요. 해적은 코담배·디지의 눈·칼잡이를 함께 들고 해안을 따라 남쪽으로 내려가요.',
+  q:[[617,'아키리스 묶음',43,'선원 블로즈(무법항) · 나가 탐험가의 갈대 10','bb'],
+     [573,'모크타르딘의 마법 4',44,'나가 탐험가 10 + 신성한 샘물'],
+     [599,'붉은해적단 1~3',41,'일등항해사 크래즈 · 무법항 북쪽 작은 만의 통신문','bb'],
+     [587,'코담배를 찾아서',41,'디그 · 해적에게서 15개','bb'],
+     [576,'잃어버린 눈',42,'애꾸눈 디지 · 해적에게서 디지의 눈','bb'],
+     [604,'붉은해적단 4',43,'칼잡이 10 + 해도, 명령서','bb'],
+     [608,'붉은해적단 5',45,'선장 셋 암살','party'],
+     [8551,'선장의 상자',47,'정예 고를라쉬의 스모츠의 상자','party']]},
+ {n:9,v:3,c:'#555',t:'더 놀 거리',lv:'43~55',sub:'정예·보물찾기',
+  tip:'레벨이 남으면 친구와 해 볼 것들이에요.',
+  q:[[630,'쪽지가 든 병',45,'바닷가 쪽지 → 공주 푸바 → 정예 밀림의왕 무클라','party'],
+     [348,'가시덤불 골짜기의 열병',45,'핀 피즈라켓(무법항)에서 시작해 운바그와로','party'],
+     [624,'코르텔로의 수수께끼',43,'두루마리를 따라 여러 지역을 도는 보물찾기, 끝은 51레벨']]}
+];
+const VIS={1:['1차 방문 30→37','#2e7a44'],2:['2차 방문 38→43','#a06a10'],3:['3차 방문 42→47','#b3261e']};
+const HUB=[['그롬골 주둔지',32.2,28.2,'#b3261e'],['네싱워리 원정대',35.6,10.6,'#d39a14'],['무법항',27.4,77.2,'#d39a14'],['운바그와',35.3,60.4,'#d39a14'],['투기장',30.5,47.5,'#666']];
+const KEY='stv-horde-v1';
+let done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+const TAG={party:'<span class="tag t-party">파티</span>',bb:'<span class="tag t-bb">무법항</span>',later:'<span class="tag t-later">틈틈이</span>'};
+
+let cur=0,focus=null;
+const fig=document.getElementById('fig'),detail=document.getElementById('detail'),chips=document.getElementById('chips'),legend=document.getElementById('legend');
+chips.innerHTML=`<button class="chip" data-n="0" aria-pressed="true">전체 보기</button>`+B.map(b=>`<button class="chip" data-n="${b.n}" aria-pressed="false"><i style="background:${b.c}">${b.n<9?b.n:'+'}</i>${b.t.split(' ').slice(-2).join(' ')}</button>`).join('');
+const clusters=(pts,r)=>{const cl=[];pts.forEach(p=>{const c=cl.find(c=>Math.hypot(c.x-p[0],c.y-p[1])<r);if(c){c.n++;c.sx+=p[0];c.sy+=p[1];c.x=c.sx/c.n;c.y=c.sy/c.n}else cl.push({x:p[0],y:p[1],sx:p[0],sy:p[1],n:1})});return cl.sort((a,b)=>b.n-a.n)};
+const MW=601,MH=668,PX=(x,y)=>[(x-10)*10.02,y*6.68];
+const ptsOf=q=>{const s=SP[ALIAS[q[0]]||q[0]];if(!s)return[];const p=s.g.flatMap(x=>x.p);return p.length?p:(q[0]===599?s.e:[])};
+function box(pts,minw){if(!pts.length)return[0,0,MW,MH];let xs=pts.map(p=>PX(...p)[0]),ys=pts.map(p=>PX(...p)[1]);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let w=Math.max(x1-x0,minw)*1.35,h=Math.max(y1-y0,minw*MH/MW)*1.35;if(w/h<MW/MH)w=h*MW/MH;else h=w*MH/MW;w=Math.min(w,MW);h=Math.min(h,MH);let cx=(x0+x1)/2,cy=(y0+y1)/2;let x=Math.max(0,Math.min(MW-w,cx-w/2)),y=Math.max(0,Math.min(MH-h,cy-h/2));return[x,y,w,h]}
+function draw(){
+ const W=fig.clientWidth;let vb=[0,0,MW,MH],pins=[],dots='',gt='',hubs='';
+ if(cur>0){const b=B[cur-1];vb=focus===null?box(b.q.flatMap(ptsOf),200):box(ptsOf(b.q[focus]),140)}
+ const k=vb[2]/W,R=r=>(r*k).toFixed(2),T=(x,y)=>PX(x,y).map(v=>v.toFixed(1));
+ HUB.forEach(h=>{const[x,y]=T(h[1],h[2]);hubs+=`<g><rect x="${x-R(5)}" y="${y-R(5)}" width="${R(10)}" height="${R(10)}" fill="${h[3]}" stroke="#fff" stroke-width="${R(1.5)}" transform="rotate(45 ${x} ${y})"/><text x="${+x+ +R(9)}" y="${+y+ +R(4)}" font-size="${R(12)}" fill="#1c2318" style="stroke-width:${R(3)}px">${h[0]}</text></g>`});
+ if(cur===0){
+  B.filter(b=>b.n<9).forEach(b=>b.q.forEach(q=>ptsOf(q).forEach(p=>{const[x,y]=T(...p);dots+=`<circle cx="${x}" cy="${y}" r="${R(3)}" fill="${b.c}" opacity=".55"/>`})));
+  B.filter(b=>b.n<9).forEach(b=>{const c=clusters(b.q.flatMap(ptsOf),9)[0];if(c)pins.push({x:c.x,y:c.y,c:b.c,lab:b.n,big:1,cls:'bpin',d:b.n})});
+  legend.innerHTML='<span>전체 보기: 점 색 = 묶음. 큰 번호를 누르면 그 묶음, 그 안에서 퀘스트를 누르면 그 퀘스트만 보여요.</span>';
+ } else {
+  const b=B[cur-1];const raw=[];
+  b.q.forEach((q,i)=>{const col=QC[i%QC.length],dim=focus!==null&&focus!==i;const pts=ptsOf(q);if(dim)return;
+   pts.forEach(p=>{const[x,y]=T(...p);dots+=`<circle cx="${x}" cy="${y}" r="${R(focus===i?5:4)}" fill="${col}" opacity=".6"/>`});
+   clusters(pts,focus===i?3:5).slice(0,focus===i?8:3).forEach(c=>raw.push({x:c.x,y:c.y,ks:[i]}));
+   if(focus===i){const s=SP[ALIAS[q[0]]||q[0]]||{s:[],e:[]};const mk=(p,ch,dx)=>{const[x,y]=T(...p);gt+=`<text x="${+x+ +R(dx)}" y="${+y- +R(8)}" text-anchor="middle" font-size="${R(24)}" fill="#ffd23a" style="font-family:'Do Hyeon';stroke:#3a2a00;stroke-width:${R(3)}px">${ch}</text>`};s.s.forEach(p=>mk(p,'!',-6));s.e.forEach(p=>mk(p,'?',8))}});
+  const near=(a,c)=>Math.hypot(a.x-c.x,(a.y-c.y)*.667)<2.6*k*10;
+  raw.forEach(r=>{const m=pins.find(p=>near(p,r));if(m){r.ks.forEach(x=>m.ks.includes(x)||m.ks.push(x))}else pins.push({...r})});
+  pins.forEach(p=>{p.ks.sort((a,b)=>a-b);p.lab=p.ks.map(x=>x+1).join('·');p.c=p.ks.length>1?'#2b2418':QC[p.ks[0]%QC.length];p.cls='qpin';p.d=p.ks[0]});
+  legend.innerHTML=focus===null?'<span>점 = 몹·물건이 나오는 자리, 번호 = 아래 퀘스트 번호. 퀘스트를 누르면 그것만 크게 보여요.</span>':`<span><b>${focus+1}. ${b.q[focus][1]}</b> · <b style="color:#c98a12">!</b> 받는 곳 <b style="color:#c98a12">?</b> 내는 곳 · 다시 누르면 묶음 전체</span>`;
+ }
+ const pin=p=>{const[x,y]=T(p.x,p.y),h=p.big?32:22,w=Math.max(h,(String(p.lab).length*(p.big?11:8.5))+12);return `<g class="${p.cls}" data-n="${p.d}" data-k="${p.d}" style="cursor:pointer"><rect x="${x-R(w/2)}" y="${y-R(h/2)}" width="${R(w)}" height="${R(h)}" rx="${R(h/2)}" fill="${p.c}" stroke="#fff" stroke-width="${R(2)}"/><text x="${x}" y="${+y+ +R(p.big?6:5)}" text-anchor="middle" font-size="${R(p.big?18:14)}" fill="#fff" style="stroke:none;font-family:'Do Hyeon'">${p.lab}</text></g>`};
+ fig.innerHTML=`<svg viewBox="${vb.map(v=>v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="가시덤불 골짜기 지도"><image href="${MAPURI}" x="0" y="0" width="${MW}" height="${MH}"/>${hubs}${dots}${pins.map(pin).join('')}${gt}</svg>`;
+}
+const qli=(q,k,b)=>{const[id,nm,lv,d,tg]=q;return `<li data-k="${k}" data-id="${id}" class="${done[id]?'done':''}${focus===k?' focus':''}"><span class="qn" style="background:${QC[k%QC.length]}">${k+1}</span><input type="checkbox" ${done[id]?'checked':''} aria-label="${nm} 완료"><div><div class="nm"><a href="https://www.wowhead.com/forever/ko/quest=${id}" target="_blank" rel="noopener">${nm}</a>${tg?TAG[tg]:''}</div><div class="d">${d}</div></div><span class="lv">${lv}</span></li>`};
+function render(){
+ chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.n===cur)));
+ if(cur===0){
+  detail.innerHTML=`<div class="cardhead"><span class="vtag" style="background:#b3261e">처음 도착하면 · 30레벨</span><h2>이렇게 시작해요</h2></div>
+  <ol class="steps" style="margin-top:10px"><li data-n="1">오그리마나 언더시티에서 비행선을 타고 <b>그롬골 주둔지</b>(32, 28)로. 비행 조련사와 꼭 대화해요.</li>
+  <li data-n="2">큰길만 따라 남쪽 <b>무법항</b>(27, 77)까지 달려 비행 경로를 열어요. 투기장 근처는 40레벨 몹이 있으니 길에서 벗어나지 않기. 라쳇에서 배로 가도 돼요.</li>
+  <li data-n="3">무법항에서 <span class="tag t-bb">무법항</span> 표시 퀘스트를 받아요: 민물 악어 가죽, 야영지 조사, 붉은머리부족의 귀, 적대적 탈취, 노래하는 수정 조각, 고블린 후원.</li>
+  <li data-n="4">그롬골로 날아와 <b>예니쿠 수색</b>, <b>피묻은 뼈목걸이</b>를 받고 북쪽 네싱워리 캠프로 가서 1번 묶음부터.</li></ol>
+  <div class="tip"><b>방문 순서</b><br>${[1,2,3].map(v=>`<b style="color:${VIS[v][1]}">${VIS[v][0]}</b>: ${B.filter(b=>b.v===v&&b.n<9).map(b=>b.n+'번').join(', ')}`).join('<br>')}<br>37 근처에서 남은 퀘스트가 주황·빨강이면 트롤베인을 들고 아라시 고원에 다녀와도 좋아요.</div>
+  <div class="navrow"><span></span><button class="btn" data-go="1">1번 묶음으로 →</button></div>`;
+ } else {
+  const b=B[cur-1],cnt=b.q.filter(q=>done[q[0]]).length;
+  detail.innerHTML=`<div class="cardhead"><span class="vtag" style="background:${VIS[b.v][1]}">${b.n<9?VIS[b.v][0]+' · '+b.n+'번 묶음':'보너스'}</span><h2>${b.t}</h2><div class="sub">${b.lv}레벨 · ${b.sub} · 완료 ${cnt}/${b.q.length}</div></div><div class="tip">${b.tip}</div><ul class="q">${b.q.map((q,k)=>qli(q,k,b)).join('')}</ul>
+  <div class="navrow"><button class="btn" data-go="${cur-1}">← ${cur-1?cur-1+'번':'시작'}</button>${cur<B.length?`<button class="btn" data-go="${cur+1}">${cur+1<9?cur+1+'번':'더 놀 거리'} →</button>`:'<span></span>'}</div>`;
+ }
+ draw();
+}
+const go=n=>{cur=+n;focus=null;render();try{localStorage.setItem(KEY+'-cur',cur)}catch(e){};const c=chips.querySelector(`[data-n="${cur}"]`);c&&c.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})};
+chips.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)go(c.dataset.n)});
+fig.addEventListener('click',e=>{const p=e.target.closest('.bpin');if(p)return go(p.dataset.n);const q=e.target.closest('.qpin');if(q){const k=+q.dataset.k;focus=focus===k?null:k;render()}});
+detail.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(b.dataset.go);detail.scrollIntoView({block:'start',behavior:'smooth'});return}
+ if(e.target.closest('a,input'))return;const li=e.target.closest('li[data-k]');if(li){const k=+li.dataset.k;focus=focus===k?null:k;render()}});
+detail.addEventListener('change',e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;if(e.target.checked)done[id]=1;else delete done[id];save();render()});
+document.getElementById('reset').addEventListener('click',()=>{done={};save();render()});
+try{const c=+localStorage.getItem(KEY+'-cur');if(c>=0&&c<=B.length)cur=c}catch(e){}
+const ro=new ResizeObserver(draw);ro.observe(fig);
+render();
+}
+</script>
