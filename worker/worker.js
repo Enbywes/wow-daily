@@ -116,7 +116,9 @@ async function guideChoices(base, typed) {
 
 export default {
   async fetch(request, env) {
-    if (request.method !== "POST") return new Response("호드 전령이 깨어 있어요.", { status: 200 });
+    if (request.method !== "POST") // 상태 확인용 (열쇠 값은 보여 주지 않음)
+      return new Response(`호드 전령이 깨어 있어요. 디스코드 열쇠(DISCORD_PUBLIC_KEY): ${env.DISCORD_PUBLIC_KEY ? "있음" : "없음"}`,
+        { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
     const body = await request.text();
     if (!(await verify(request, body, env.DISCORD_PUBLIC_KEY))) return new Response("bad signature", { status: 401 });
     const i = JSON.parse(body);
