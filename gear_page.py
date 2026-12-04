@@ -243,11 +243,32 @@ def write_site(result):
 
 # ── 전문기술 탭 ─────────────────────────────────────────
 CRAFT_PATH = os.path.join(ROOT, "data", "crafting.json")
-PROF_KO = [("tailoring", "🧵 재봉술"), ("blacksmithing", "🔨 대장기술"), ("engineering", "⚙️ 기계공학")]
+PROF_KO = [("tailoring", "🧵 재봉술"), ("leatherworking", "🦬 가죽세공"), ("blacksmithing", "🔨 대장기술"),
+           ("engineering", "⚙️ 기계공학"), ("enchanting", "✨ 마법부여"), ("alchemy", "⚗️ 연금술")]
 BANDS = [(1, 19), (20, 29), (30, 39), (40, 49), (50, 60)]
 SLOT_NAME = {"head": "머리", "neck": "목", "shoulder": "어깨", "back": "망토", "chest": "가슴", "wrist": "손목",
              "hand": "손", "waist": "허리", "leg": "다리", "foot": "발", "finger": "반지", "trinket": "장신구",
              "offhand": "보조장비", "weapon1h": "한손 무기", "weapon2h": "양손 무기", "ranged": "원거리"}
+# 재질 버튼: (열쇠, 이름). 아이템 slot 열쇠 "chest:1" 의 뒤 숫자가 재질
+MATS = [("1", "천"), ("2", "가죽"), ("3", "사슬"), ("4", "판금"), ("w", "무기"), ("etc", "망토·장신구 등")]
+# 능력치 버튼: (열쇠, 이름, API 능력치 이름들, 제조법 이름에서 찾을 글자)
+STATS = [
+    ("str", "힘", {"STRENGTH"}, ("힘",)),
+    ("agi", "민첩", {"AGILITY"}, ("민첩",)),
+    ("sta", "체력", {"STAMINA"}, ("체력",)),
+    ("int", "지능", {"INTELLECT"}, ("지능",)),
+    ("spi", "정신력", {"SPIRIT", "MANA_REGENERATION"}, ("정신력", "마나 회복")),
+    ("sp", "주문력", {"SPELL_POWER", "SPELL_DAMAGE_DONE", "BONUS_STAT_SHADOW_DAMAGE_DONE", "BONUS_STAT_FIRE_DAMAGE_DONE",
+                    "BONUS_STAT_FROST_DAMAGE_DONE", "BONUS_STAT_ARCANE_DAMAGE_DONE", "BONUS_STAT_NATURE_DAMAGE_DONE",
+                    "BONUS_STAT_HOLY_DAMAGE_DONE"}, ("주문력", "주문 공격력", "주문 피해", "공격력")),
+    ("heal", "치유", {"SPELL_HEALING_DONE"}, ("치유",)),
+    ("ap", "전투력", {"ATTACK_POWER", "RANGED_ATTACK_POWER"}, ("전투력",)),
+    ("crit", "치명·적중", {"CRIT_RATING", "HIT_RATING", "crit", "hit", "spell_crit", "spell_hit"}, ("치명", "적중", "극대화")),
+    ("def", "방어", {"DEFENSE_SKILL_RATING", "DODGE_RATING", "PARRY_RATING", "BLOCK_RATING", "EXTRA_ARMOR"},
+     ("방어", "회피", "막기")),
+    ("res", "저항", {"FIRE_RESISTANCE", "NATURE_RESISTANCE", "FROST_RESISTANCE", "SHADOW_RESISTANCE", "ARCANE_RESISTANCE",
+                   "BONUS_STAT_SPELL_RESISTANCE_ALL_SCHOOLS"}, ("저항",)),
+]
 
 TABS_CSS = """
 .tabs{display:flex;gap:8px;margin:10px 0 4px}
@@ -256,8 +277,9 @@ TABS_CSS = """
 """
 
 CRAFT_CSS = """
-.chips{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
-.chips button{padding:6px 12px;border:1px solid #333645;border-radius:999px;background:var(--panel);color:var(--txt);font:inherit;font-size:14px;cursor:pointer}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.chips .lab{font-size:12px;color:var(--dim);align-self:center;min-width:44px}
+.chips button{padding:5px 11px;border:1px solid #333645;border-radius:999px;background:var(--panel);color:var(--txt);font:inherit;font-size:14px;cursor:pointer}
 .chips button.on{border-color:var(--gold);color:var(--gold)}
 .why{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0}
 .why span{font-size:12px;padding:2px 8px;border-radius:999px;background:#2a2d38;color:var(--txt)}
@@ -267,15 +289,31 @@ CRAFT_CSS = """
 .citem{background:var(--panel);border-radius:10px;padding:10px;display:flex;flex-direction:column;gap:6px}
 .clist{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
 .lvl{font-size:13px;color:var(--gold)}
+.book .n{font-size:15px;font-weight:bold;text-decoration:none}
+.book .d{font-size:13px;color:var(--txt)}
+h2.sec{font-size:16px;margin:18px 0 8px}
 """
 
 CRAFT_JS = """
-let P=document.querySelector('[data-p].on').dataset.p, B='all';
-function apply(){document.querySelectorAll('.citem').forEach(e=>{e.style.display=(e.dataset.p===P&&(B==='all'||e.dataset.b===B))?'':'none'});
- const n=[...document.querySelectorAll('.citem')].filter(e=>e.style.display!=='none').length;
- document.getElementById('cnt').textContent=n?n+'개':'이 구간에는 눈에 띄는 제작품이 없어요';}
-document.querySelectorAll('[data-p]').forEach(b=>b.onclick=()=>{P=b.dataset.p;document.querySelectorAll('[data-p]').forEach(x=>x.classList.toggle('on',x===b));apply()});
-document.querySelectorAll('[data-b]').forEach(b=>b.onclick=()=>{B=b.dataset.b;document.querySelectorAll('[data-b]').forEach(x=>x.classList.toggle('on',x===b));apply()});
+let P=document.querySelector('[data-p].on').dataset.p, B='all', M='all'; const S=new Set();
+function show(e){
+ if(e.dataset.p!==P) return false;
+ const book=e.classList.contains('book');
+ if(B!=='all'&&(book||e.dataset.b!==B)) return false;
+ if(M!=='all'&&(book||e.dataset.m!==M)) return false;
+ const st=(e.dataset.st||'').split(' ');
+ for(const s of S) if(!st.includes(s)) return false;
+ return true;}
+function apply(){let n=0,nb=0;
+ document.querySelectorAll('.citem').forEach(e=>{const v=show(e);e.style.display=v?'':'none';if(v){e.classList.contains('book')?nb++:n++;}});
+ document.getElementById('booksec').style.display=nb?'':'none';
+ document.getElementById('cnt').textContent=(n||nb)?('장비 '+n+'개'+(nb?' · 제조법 '+nb+'개':'')):'고른 조건에 맞는 제작품이 없어요';}
+function one(attr,set){document.querySelectorAll('['+attr+']').forEach(b=>b.onclick=()=>{set(b.getAttribute(attr));
+ document.querySelectorAll('['+attr+']').forEach(x=>x.classList.toggle('on',x===b));apply()});}
+one('data-p',v=>P=v); one('data-b',v=>B=v); one('data-m',v=>M=v);
+document.querySelectorAll('[data-s]').forEach(b=>b.onclick=()=>{const k=b.dataset.s;
+ if(k==='all'){S.clear();}else{S.has(k)?S.delete(k):S.add(k);}
+ document.querySelectorAll('[data-s]').forEach(x=>x.classList.toggle('on',x.dataset.s==='all'?S.size===0:S.has(x.dataset.s)));apply()});
 apply();
 """
 
@@ -313,6 +351,24 @@ def is_good(o):
     return bool(top_classes(o))
 
 
+def mat_of(o):
+    part = o["slot"].split(":")
+    if len(part) < 2:
+        return "etc"
+    return "w" if part[1].startswith("w") else (part[1] if part[1] in ("1", "2", "3", "4") else "etc")
+
+
+def stat_tags(o):
+    from gear_advice import stats_of
+    have = set(stats_of(o["pv"] or {}))
+    have |= {(x.get("type") or {}).get("type") for x in (o["pv"] or {}).get("stats") or []}
+    return " ".join(k for k, _, names, _ in STATS if have & names)
+
+
+def text_tags(text):
+    return " ".join(k for k, _, _, words in STATS if any(w in text for w in words))
+
+
 def recipe_text(o):
     from gear_advice import where
     if o["patterns"]:
@@ -335,13 +391,24 @@ def craft_card(o):
         why.append(f'<span class="top">아이템 레벨이 같은 레벨 {html.escape(slot)} {o["peers"]}개 중 '
                    f'{round(o["ilvl_below"] * 100)}%보다 높음</span>')
     for v in sorted(top_classes(o).values(), key=lambda v: v["rank"]):
-        if True:
-            why.append(f'<span class="top">{html.escape(v["ko"])} 능력치 {v["rank"]}위 / {v["of"]}개</span>')
+        why.append(f'<span class="top">{html.escape(v["ko"])} 능력치 {v["rank"]}위 / {v["of"]}개</span>')
     url = f'https://www.wowhead.com/forever/ko/item={o["id"]}'
-    return (f'<div class="citem" data-p="{o["prof"]}" data-b="{band}"><div class="lvl">착용 {o["rl"]}레벨 · '
-            f'아이템 레벨 {o["ilvl"]} · {html.escape(slot)} {html.escape(o["sub"])}</div>'
+    return (f'<div class="citem" data-p="{o["prof"]}" data-b="{band}" data-m="{mat_of(o)}" data-st="{stat_tags(o)}">'
+            f'<div class="lvl">착용 {o["rl"]}레벨 · 아이템 레벨 {o["ilvl"]} · {html.escape(slot)} {html.escape(o["sub"])}</div>'
             f'{tip_html(o["pv"], o.get("icon"), None, url)}<div class="why">{"".join(why)}</div>'
             f'<div class="recipe">{recipe_text(o)}</div></div>')
+
+
+def book_card(b):
+    from gear_advice import where
+    w = where(b["id"], "HORDE") or "구하는 곳 자료 없음 (필드 드롭이나 새 상인일 수 있어요)"
+    url = f'https://www.wowhead.com/forever/ko/item={b["id"]}'
+    color = QCSS.get(b.get("q"), "#fff")
+    desc = b.get("desc") or (f'{b["makes"]} 만드는 법' if b.get("makes") else "")
+    return (f'<div class="citem book" data-p="{b["prof"]}" data-st="{text_tags(b["name"] + " " + desc)}">'
+            f'<div class="lvl">숙련도 {b["skill"]}</div>'
+            f'<a class="n" href="{url}" target="_blank" rel="noopener" style="color:{color}">{html.escape(b["name"])}</a>'
+            f'<div class="d">{html.escape(desc)}</div><div class="recipe">📍 {html.escape(w)}</div></div>')
 
 
 def write_crafting(updated=None):
@@ -349,18 +416,27 @@ def write_crafting(updated=None):
         return False
     data = json.load(open(CRAFT_PATH, encoding="utf-8"))
     items = [o for o in data["items"] if is_good(o)]
-    updated = updated or data.get("made", "")
-    pbtn = "".join(f'<button data-p="{k}" class="{"on" if i == 0 else ""}">{v}</button>' for i, (k, v) in enumerate(PROF_KO))
-    bbtn = '<button data-b="all" class="on">전체</button>' + "".join(
+    have = {o["prof"] for o in items} | {b["prof"] for b in data.get("book", [])}
+    profs = [(k, v) for k, v in PROF_KO if k in have]
+    pbtn = "".join(f'<button data-p="{k}" class="{"on" if i == 0 else ""}">{v}</button>' for i, (k, v) in enumerate(profs))
+    bbtn = '<span class="lab">레벨</span><button data-b="all" class="on">전체</button>' + "".join(
         f'<button data-b="{lo}-{hi}">{lo}~{hi}</button>' for lo, hi in BANDS)
+    mbtn = '<span class="lab">재질</span><button data-m="all" class="on">전체</button>' + "".join(
+        f'<button data-m="{k}">{v}</button>' for k, v in MATS)
+    sbtn = '<span class="lab">능력치</span><button data-s="all" class="on">전체</button>' + "".join(
+        f'<button data-s="{k}">{v}</button>' for k, v, _, _ in STATS)
     cards = "".join(craft_card(o) for o in items)
+    books = "".join(book_card(b) for b in data.get("book", []))
     page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>전문기술 추천 제작품</title>
 <style>{CSS}{TABS_CSS}{CRAFT_CSS}</style></head><body><main>
 <header><h1>⚒️ 만들면 좋은 제작품</h1><p>같은 착용 레벨(2레벨 아래까지) 같은 부위 아이템과 비교해 아이템 레벨이 상위 10%이거나 능력치가 3위 안인 것만 모았어요 · 호드 기준</p></header>
 {tabs("craft")}
-<div class="chips">{pbtn}</div><div class="chips">{bbtn}</div><p class="hint" id="cnt"></p>
+<div class="chips">{pbtn}</div><div class="chips">{bbtn}</div><div class="chips">{mbtn}</div><div class="chips">{sbtn}</div>
+<p class="hint">능력치는 여러 개 고르면 모두 가진 것만 보여요. 마법부여·연금술은 장비가 적어서 제조법 목록을 아래에 같이 보여 줘요.</p>
+<p class="hint" id="cnt"></p>
 <div class="clist">{cards}</div>
+<h2 class="sec" id="booksec">📜 제조법 목록 (숙련도 순)</h2><div class="clist">{books}</div>
 <footer>능력치 순위는 우리 친구들 직업(흑마법사·드루이드·사냥꾼·전사) 가중치로 매긴 어림값이에요. 무작위 능력치(…의 올빼미 등) 아이템과 API에 없는 포에버 신규 아이템은 비교에서 빠질 수 있어요. 자료 {html.escape(data.get("made", ""))} 기준.<br>
 아이템 정보: Blizzard Battle.net API · 도안 구하는 곳: <a href="https://github.com/Questie/QuestieDB">QuestieDB</a> 포에버 자료(GPLv3) · 아이템 링크: Wowhead</footer>
 <script>{CRAFT_JS}</script></main></body></html>"""
