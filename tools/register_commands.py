@@ -1,4 +1,4 @@
-"""디스코드에 /전투정보실, /가이드, /도움말 명령을 등록한다 (처음 한 번, 캐릭터가 바뀌면 다시).
+"""디스코드에 /전투정보실, /가이드, /전문기술, /도움말 명령을 등록한다 (처음 한 번, 캐릭터가 바뀌면 다시).
 
 GitHub Actions '디스코드 명령 등록' 워크플로가 돌린다.
 환경 변수 (GitHub Secrets): DISCORD_BOT_TOKEN. 앱 ID는 config.json 의 discord_app_id (공개 값)
@@ -32,6 +32,10 @@ commands = [{
         "type": 3, "name": "지역", "description": "지역 이름이나 레벨 (비우면 목록 전체)",
         "required": False, "autocomplete": True,
     }],
+}, {
+    "name": "전문기술",
+    "description": "전문기술로 만들 좋은 아이템 페이지를 보여 줘요",
+    "type": 1,
 }, {
     "name": "도움말",
     "description": "호드 전령 명령어와 지역 가이드 목록을 보여 줘요",
