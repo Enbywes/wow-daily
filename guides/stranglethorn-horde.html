@@ -39,6 +39,9 @@ h1{font:400 clamp(30px,5vw,46px)/1.05 "Do Hyeon",sans-serif;margin:0}
 @media(max-width:899px){.fig{width:min(100%,calc(50vh*601/668))}}
 .fig svg{position:absolute;inset:0;width:100%;height:100%}
 svg text{paint-order:stroke;stroke:rgba(255,253,246,.92);stroke-width:3px;font-family:"Noto Sans KR",sans-serif;font-weight:600}
+.fig{touch-action:none;cursor:grab;user-select:none;-webkit-user-select:none}
+.zbtn{position:absolute;right:8px;top:8px;display:grid;gap:6px;z-index:2}
+.zbtn button{width:40px;height:40px;border-radius:10px;border:1px solid rgba(0,0,0,.35);background:rgba(27,18,6,.82);color:#ffd84a;font:400 22px/1 "Do Hyeon";cursor:pointer}
 .legend{display:flex;flex-wrap:wrap;gap:4px 12px;font-size:12.5px;color:var(--mute);margin:6px 4px 0}
 .legend b{color:var(--ink)}
 .cardhead h2{font:400 28px/1.15 "Do Hyeon";margin:0}
@@ -192,29 +195,46 @@ const clusters=(pts,r)=>{const cl=[];pts.forEach(p=>{const c=cl.find(c=>Math.hyp
 const MW=601,MH=668,PX=(x,y)=>[(x-10)*10.02,y*6.68];
 const ptsOf=q=>{const s=SP[ALIAS[q[0]]||q[0]];if(!s)return[];const p=s.g.flatMap(x=>x.p);return p.length?p:(q[0]===599?s.e:[])};
 function box(pts,minw){if(!pts.length)return[0,0,MW,MH];let xs=pts.map(p=>PX(...p)[0]),ys=pts.map(p=>PX(...p)[1]);let x0=Math.min(...xs),x1=Math.max(...xs),y0=Math.min(...ys),y1=Math.max(...ys);let w=Math.max(x1-x0,minw)*1.35,h=Math.max(y1-y0,minw*MH/MW)*1.35;if(w/h<MW/MH)w=h*MW/MH;else h=w*MH/MW;w=Math.min(w,MW);h=Math.min(h,MH);let cx=(x0+x1)/2,cy=(y0+y1)/2;let x=Math.max(0,Math.min(MW-w,cx-w/2)),y=Math.max(0,Math.min(MH-h,cy-h/2));return[x,y,w,h]}
+let vb=[0,0,MW,MH],moved=false;
+fig.innerHTML=`<svg id="msvg" viewBox="0 0 ${MW} ${MH}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="가시덤불 골짜기 지도"><defs><filter id="goo" filterUnits="userSpaceOnUse" x="0" y="0" width="${MW}" height="${MH}"><feGaussianBlur stdDeviation="5"/><feColorMatrix values="1 0 0 0 0 0 1 0 0 0 0 0 1 0 0 0 0 0 22 -9" result="s"/><feFlood flood-color="#f7d46a" flood-opacity=".34"/><feComposite in2="s" operator="in" result="f"/><feMorphology in="s" operator="erode" radius="1.6" result="e"/><feComposite in="s" in2="e" operator="out" result="r0"/><feFlood flood-color="#d99a00"/><feComposite in2="r0" operator="in" result="r"/><feMerge><feMergeNode in="f"/><feMergeNode in="r"/></feMerge></filter></defs><image href="${MAPURI}" x="0" y="0" width="${MW}" height="${MH}"/><g id="blobs"></g><g id="ov"></g></svg><div class="zbtn"><button type="button" data-z="in" aria-label="확대">+</button><button type="button" data-z="out" aria-label="축소">−</button><button type="button" data-z="fit" aria-label="맞춤">⟲</button></div>`;
+const svg=fig.querySelector('svg'),blobsG=svg.querySelector('#blobs'),ov=svg.querySelector('#ov');
+function clampVB(v){let[x,y,w]=v;w=Math.max(MW/10,Math.min(MW,w));const h=w*MH/MW;x=Math.max(0,Math.min(MW-w,x));y=Math.max(0,Math.min(MH-h,y));return[x,y,w,h]}
+function fitVB(){if(cur>0){const b=B[cur-1];vb=focus===null?box(b.q.flatMap(ptsOf),200):box(ptsOf(b.q[focus]),140)}else vb=[0,0,MW,MH];vb=clampVB(vb)}
+const blob=(pts,dim)=>`<g filter="url(#goo)" opacity="${dim?.45:1}" fill="#000">${pts.map(p=>{const[x,y]=PX(...p);return `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="13"/>`}).join('')}</g>`;
+function drawBlobs(){let s='';
+ if(cur===0)B.filter(b=>b.n<9).forEach(b=>{s+=blob(b.q.flatMap(ptsOf),true)});
+ else{const b=B[cur-1];b.q.forEach((q,i)=>{if(focus!==null&&focus!==i)return;s+=blob(ptsOf(q),false)})}
+ blobsG.innerHTML=s}
 function draw(){
- const W=fig.clientWidth;let vb=[0,0,MW,MH],pins=[],dots='',gt='',hubs='';
- if(cur>0){const b=B[cur-1];vb=focus===null?box(b.q.flatMap(ptsOf),200):box(ptsOf(b.q[focus]),140)}
- const k=vb[2]/W,R=r=>(r*k).toFixed(2),T=(x,y)=>PX(x,y).map(v=>v.toFixed(1));
+ svg.setAttribute('viewBox',vb.map(v=>v.toFixed(1)).join(' '));
+ const W=fig.clientWidth||600,k=vb[2]/W,R=r=>(r*k).toFixed(2),T=(x,y)=>PX(x,y).map(v=>v.toFixed(1));let pins=[],gt='',hubs='';
  HUB.forEach(h=>{const[x,y]=T(h[1],h[2]);hubs+=`<g><rect x="${x-R(5)}" y="${y-R(5)}" width="${R(10)}" height="${R(10)}" fill="${h[3]}" stroke="#fff" stroke-width="${R(1.5)}" transform="rotate(45 ${x} ${y})"/><text x="${+x+ +R(9)}" y="${+y+ +R(4)}" font-size="${R(12)}" fill="#1c2318" style="stroke-width:${R(3)}px">${h[0]}</text></g>`});
  if(cur===0){
-  B.filter(b=>b.n<9).forEach(b=>b.q.forEach(q=>ptsOf(q).forEach(p=>{const[x,y]=T(...p);dots+=`<circle cx="${x}" cy="${y}" r="${R(3)}" fill="${b.c}" opacity=".55"/>`})));
-  B.filter(b=>b.n<9).forEach(b=>{const c=clusters(b.q.flatMap(ptsOf),9)[0];if(c)pins.push({x:c.x,y:c.y,c:b.c,lab:b.n,big:1,cls:'bpin',d:b.n})});
-  legend.innerHTML='<span>전체 보기: 점 색 = 묶음. 큰 번호를 누르면 그 묶음, 그 안에서 퀘스트를 누르면 그 퀘스트만 보여요.</span>';
+  B.filter(b=>b.n<9).forEach(b=>{const c=clusters(b.q.flatMap(ptsOf),9)[0];if(c)pins.push({x:c.x,y:c.y,lab:b.n,big:1,cls:'bpin',d:b.n,ring:b.c})});
+  legend.innerHTML='<span>노란 구역 = 퀘스트 몹·물건이 있는 곳. 번호를 누르면 그 묶음으로 가요. 휠이나 두 손가락으로 확대·축소, 끌어서 이동.</span>';
  } else {
   const b=B[cur-1];const raw=[];
-  b.q.forEach((q,i)=>{const col=QC[i%QC.length],dim=focus!==null&&focus!==i;const pts=ptsOf(q);if(dim)return;
-   pts.forEach(p=>{const[x,y]=T(...p);dots+=`<circle cx="${x}" cy="${y}" r="${R(focus===i?5:4)}" fill="${col}" opacity=".6"/>`});
+  b.q.forEach((q,i)=>{if(focus!==null&&focus!==i)return;const pts=ptsOf(q);
    clusters(pts,focus===i?3:5).slice(0,focus===i?8:3).forEach(c=>raw.push({x:c.x,y:c.y,ks:[i]}));
-   if(focus===i){const s=SP[ALIAS[q[0]]||q[0]]||{s:[],e:[]};const mk=(p,ch,dx)=>{const[x,y]=T(...p);gt+=`<text x="${+x+ +R(dx)}" y="${+y- +R(8)}" text-anchor="middle" font-size="${R(24)}" fill="#ffd23a" style="font-family:'Do Hyeon';stroke:#3a2a00;stroke-width:${R(3)}px">${ch}</text>`};s.s.forEach(p=>mk(p,'!',-6));s.e.forEach(p=>mk(p,'?',8))}});
+   if(focus===i){const s=SP[ALIAS[q[0]]||q[0]]||{s:[],e:[]};const mk=(p,ch)=>{const[x,y]=T(...p);gt+=`<g><circle cx="${x}" cy="${y}" r="${R(12)}" fill="#1b1206" stroke="#f5c542" stroke-width="${R(2.5)}"/><text x="${x}" y="${+y+ +R(6.5)}" text-anchor="middle" font-size="${R(19)}" fill="${ch==='?'?'#ffd84a':'#ffd84a'}" style="stroke:none;font-family:'Do Hyeon'">${ch}</text></g>`};s.s.forEach(p=>mk(p,'!'));s.e.forEach(p=>mk([p[0]+.9,p[1]+.9],'?'))}});
   const near=(a,c)=>Math.hypot(a.x-c.x,(a.y-c.y)*.667)<2.6*k*10;
   raw.forEach(r=>{const m=pins.find(p=>near(p,r));if(m){r.ks.forEach(x=>m.ks.includes(x)||m.ks.push(x))}else pins.push({...r})});
-  pins.forEach(p=>{p.ks.sort((a,b)=>a-b);p.lab=p.ks.map(x=>x+1).join('·');p.c=p.ks.length>1?'#2b2418':QC[p.ks[0]%QC.length];p.cls='qpin';p.d=p.ks[0]});
-  legend.innerHTML=focus===null?'<span>점 = 몹·물건이 나오는 자리, 번호 = 아래 퀘스트 번호. 퀘스트를 누르면 그것만 크게 보여요.</span>':`<span><b>${focus+1}. ${b.q[focus][1]}</b> · <b style="color:#c98a12">!</b> 받는 곳 <b style="color:#c98a12">?</b> 내는 곳 · 다시 누르면 묶음 전체</span>`;
+  pins.forEach(p=>{p.ks.sort((a,b)=>a-b);p.lab=p.ks.map(x=>x+1).join('·');p.cls='qpin';p.d=p.ks[0]});
+  legend.innerHTML=focus===null?'<span>노란 구역 = 몹·물건이 있는 곳, 번호 = 아래 퀘스트 번호. 퀘스트를 누르면 그것만 보여요. 휠·두 손가락으로 확대.</span>':`<span><b>${focus+1}. ${b.q[focus][1]}</b> · <b style="color:#c98a12">!</b> 받는 곳 <b style="color:#c98a12">?</b> 내는 곳 · 다시 누르면 묶음 전체</span>`;
  }
- const pin=p=>{const[x,y]=T(p.x,p.y),h=p.big?32:22,w=Math.max(h,(String(p.lab).length*(p.big?11:8.5))+12);return `<g class="${p.cls}" data-n="${p.d}" data-k="${p.d}" style="cursor:pointer"><rect x="${x-R(w/2)}" y="${y-R(h/2)}" width="${R(w)}" height="${R(h)}" rx="${R(h/2)}" fill="${p.c}" stroke="#fff" stroke-width="${R(2)}"/><text x="${x}" y="${+y+ +R(p.big?6:5)}" text-anchor="middle" font-size="${R(p.big?18:14)}" fill="#fff" style="stroke:none;font-family:'Do Hyeon'">${p.lab}</text></g>`};
- fig.innerHTML=`<svg viewBox="${vb.map(v=>v.toFixed(1)).join(' ')}" preserveAspectRatio="xMidYMid slice" role="img" aria-label="가시덤불 골짜기 지도"><image href="${MAPURI}" x="0" y="0" width="${MW}" height="${MH}"/>${hubs}${dots}${pins.map(pin).join('')}${gt}</svg>`;
+ const pin=p=>{const[x,y]=T(p.x,p.y),h=p.big?30:24,w=Math.max(h,(String(p.lab).length*(p.big?11:8.5))+12);return `<g class="${p.cls}" data-n="${p.d}" data-k="${p.d}" style="cursor:pointer"><rect x="${x-R(w/2)}" y="${y-R(h/2)}" width="${R(w)}" height="${R(h)}" rx="${R(h/2)}" fill="#1b1206" stroke="${p.ring||'#f5c542'}" stroke-width="${R(p.big?3.5:2.5)}"/><text x="${x}" y="${+y+ +R(p.big?6:5)}" text-anchor="middle" font-size="${R(p.big?18:15)}" fill="#ffd84a" style="stroke:none;font-family:'Do Hyeon'">${p.lab}</text></g>`};
+ ov.innerHTML=hubs+pins.map(pin).join('')+gt;
 }
+function zoomAt(f,cx,cy){const W=fig.clientWidth,H=fig.clientHeight;const mx=vb[0]+cx/W*vb[2],my=vb[1]+cy/H*vb[3];const w=vb[2]*f,h=w*MH/MW;vb=clampVB([mx-cx/W*w,my-cy/H*h,w]);draw()}
+fig.addEventListener('wheel',e=>{e.preventDefault();const r=fig.getBoundingClientRect();zoomAt(Math.exp(e.deltaY*0.0015),e.clientX-r.left,e.clientY-r.top)},{passive:false});
+const ptrs=new Map();let last=null;
+fig.addEventListener('pointerdown',e=>{if(e.target.closest('.zbtn'))return;ptrs.set(e.pointerId,[e.clientX,e.clientY]);moved=false;last=null;fig.setPointerCapture(e.pointerId)});
+fig.addEventListener('pointermove',e=>{if(!ptrs.has(e.pointerId))return;const prev=ptrs.get(e.pointerId);ptrs.set(e.pointerId,[e.clientX,e.clientY]);const W=fig.clientWidth;
+ if(ptrs.size===1){const dx=e.clientX-prev[0],dy=e.clientY-prev[1];if(Math.abs(dx)+Math.abs(dy)>0){if(!moved&&Math.hypot(dx,dy)<1)return;moved=true;vb=clampVB([vb[0]-dx*vb[2]/W,vb[1]-dy*vb[2]/W,vb[2]]);draw()}}
+ else if(ptrs.size===2){const[a,b]=[...ptrs.values()];const d=Math.hypot(a[0]-b[0],a[1]-b[1]);const r=fig.getBoundingClientRect();if(last)zoomAt(last/d,(a[0]+b[0])/2-r.left,(a[1]+b[1])/2-r.top);last=d;moved=true}});
+const up=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)last=null};
+fig.addEventListener('pointerup',up);fig.addEventListener('pointercancel',up);
+fig.querySelector('.zbtn').addEventListener('click',e=>{const z=e.target.closest('button')?.dataset.z;if(!z)return;e.stopPropagation();if(z==='fit'){fitVB();draw()}else zoomAt(z==='in'?.7:1/.7,fig.clientWidth/2,fig.clientHeight/2)});
 const qli=(q,k,b)=>{const[id,nm,lv,d,tg]=q;return `<li data-k="${k}" data-id="${id}" class="${done[id]?'done':''}${focus===k?' focus':''}"><span class="qn" style="background:${QC[k%QC.length]}">${k+1}</span><input type="checkbox" ${done[id]?'checked':''} aria-label="${nm} 완료"><div><div class="nm"><a href="https://www.wowhead.com/forever/ko/quest=${id}" target="_blank" rel="noopener">${nm}</a>${tg?TAG[tg]:''}</div><div class="d">${d}</div></div><span class="lv">${lv}</span></li>`};
 function render(){
  chips.querySelectorAll('.chip').forEach(c=>c.setAttribute('aria-pressed',String(+c.dataset.n===cur)));
@@ -231,17 +251,17 @@ function render(){
   detail.innerHTML=`<div class="cardhead"><span class="vtag" style="background:${VIS[b.v][1]}">${b.n<9?VIS[b.v][0]+' · '+b.n+'번 묶음':'보너스'}</span><h2>${b.t}</h2><div class="sub">${b.lv}레벨 · ${b.sub} · 완료 ${cnt}/${b.q.length}</div></div><div class="tip">${b.tip}</div><ul class="q">${b.q.map((q,k)=>qli(q,k,b)).join('')}</ul>
   <div class="navrow"><button class="btn" data-go="${cur-1}">← ${cur-1?cur-1+'번':'시작'}</button>${cur<B.length?`<button class="btn" data-go="${cur+1}">${cur+1<9?cur+1+'번':'더 놀 거리'} →</button>`:'<span></span>'}</div>`;
  }
- draw();
+ fitVB();drawBlobs();draw();
 }
 const go=n=>{cur=+n;focus=null;render();try{localStorage.setItem(KEY+'-cur',cur)}catch(e){};const c=chips.querySelector(`[data-n="${cur}"]`);c&&c.scrollIntoView({block:'nearest',inline:'center',behavior:'smooth'})};
 chips.addEventListener('click',e=>{const c=e.target.closest('.chip');if(c)go(c.dataset.n)});
-fig.addEventListener('click',e=>{const p=e.target.closest('.bpin');if(p)return go(p.dataset.n);const q=e.target.closest('.qpin');if(q){const k=+q.dataset.k;focus=focus===k?null:k;render()}});
+fig.addEventListener('click',e=>{if(moved){moved=false;return}const p=e.target.closest('.bpin');if(p)return go(p.dataset.n);const q=e.target.closest('.qpin');if(q){const k=+q.dataset.k;focus=focus===k?null:k;render()}});
 detail.addEventListener('click',e=>{const b=e.target.closest('[data-go]');if(b){go(b.dataset.go);detail.scrollIntoView({block:'start',behavior:'smooth'});return}
  if(e.target.closest('a,input'))return;const li=e.target.closest('li[data-k]');if(li){const k=+li.dataset.k;focus=focus===k?null:k;render()}});
 detail.addEventListener('change',e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;if(e.target.checked)done[id]=1;else delete done[id];save();render()});
 document.getElementById('reset').addEventListener('click',()=>{done={};save();render()});
 try{const c=+localStorage.getItem(KEY+'-cur');if(c>=0&&c<=B.length)cur=c}catch(e){}
-const ro=new ResizeObserver(draw);ro.observe(fig);
+const ro=new ResizeObserver(()=>draw());ro.observe(fig);
 render();
 }
 </script>
