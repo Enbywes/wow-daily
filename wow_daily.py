@@ -106,6 +106,8 @@ def fetch_character(slug):
         "avatar": ((c.get("media") or {}).get("avatar") or c.get("avatar") or {}).get("url"),
         "render": (((c.get("render") or {}).get("foreground") or {}).get("url")
                    or ((c.get("media") or {}).get("main-raw") or {}).get("url")),
+        "bg": (((c.get("render") or {}).get("background") or {}).get("url")
+               or ((c.get("render") or {}).get("staticFallback") or {}).get("url")),
     }
 
 
@@ -151,6 +153,39 @@ def delta_txt(now, before, digits=0):
     return f" ({'+' if d > 0 else ''}{d:,.{digits}f}{'%p' if digits else ''})"
 
 
+def make_card_image(ch, path):
+    """공식 전투정보실처럼 종족 배경 위에 캐릭터 전신을 크게 얹은 그림을 만든다."""
+    from io import BytesIO
+    from PIL import Image, ImageFilter
+
+    def load(url):
+        req = urllib.request.Request(url, headers={"User-Agent": UA})
+        return Image.open(BytesIO(urllib.request.urlopen(req, timeout=30).read()))
+
+    W, H = 960, 600
+    fg = load(ch["render"]).convert("RGBA")
+    box = fg.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
+    if box:
+        fg = fg.crop(box)
+    scale = (H * 0.94) / fg.height
+    fg = fg.resize((max(1, int(fg.width * scale)), int(fg.height * scale)), Image.LANCZOS)
+    try:
+        bg = load(ch["bg"]).convert("RGB")
+        r = max(W / bg.width, H / bg.height)
+        bg = bg.resize((int(bg.width * r) + 1, int(bg.height * r) + 1), Image.LANCZOS)
+        left, top = (bg.width - W) // 2, (bg.height - H) // 2
+        bg = bg.crop((left, top, left + W, top + H)).convert("RGBA")
+    except Exception:
+        bg = Image.new("RGBA", (W, H), (30, 12, 10, 255))
+    shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    sh = fg.getchannel("A").filter(ImageFilter.GaussianBlur(18))
+    x, y = (W - fg.width) // 2, H - fg.height - 6
+    shade.paste((0, 0, 0, 150), (x + 10, y + 12), sh)
+    out = Image.alpha_composite(bg, shade)
+    out.alpha_composite(fg, (x, y))
+    out.convert("RGB").save(path, quality=88)
+
+
 def previous_record(today):
     files = sorted(p for p in HIST.glob("*.json") if p.stem < today)
     return json.loads(files[-1].read_text(encoding="utf-8")) if files else {}
@@ -168,10 +203,12 @@ def build_embed(ch, prev, ilvl_cache):
             return "-"
         return f"**{fmt(v, digits)}**" + delta_txt(v, ps.get(key), digits)
 
+    link = ARMORY + urllib.parse.quote(ch["slug"])
     desc = f'### {ch["level"]}레벨' + (f"  🔥 +{lv_d}업! 피가 끓는다" if lv_d > 0 else "")
     desc += f'\n{ch["race"]} {ch["class"]} · 특성 {ch["spec_points"]}' + (f' ({ch["main_spec"]})' if ch["main_spec"] else "")
     if ch["guild"]:
         desc += f'\n🛡️ <{ch["guild"]}>'
+    desc += f"\n🔗 [전투정보실에서 보기]({link})"
     if not first_day and lv_d <= 0 and not any(
             delta_txt(ch["stats"].get(k), ps.get(k), d) for k, _, d in STATS):
         desc += "\n😤 오늘은 숨 고르는 날"
@@ -213,7 +250,9 @@ def build_embed(ch, prev, ilvl_cache):
     }
     if ch.get("avatar"):
         embed["thumbnail"] = {"url": ch["avatar"]}
-    if ch.get("render") and CONFIG.get("show_full_render", True):
+    if ch.get("card_file"):
+        embed["image"] = {"url": f"attachment://{ch['card_file']}"}
+    elif ch.get("render"):
         embed["image"] = {"url": ch["render"]}
     return embed, lv_d
 
@@ -232,6 +271,16 @@ def main():
             print(f"{slug}: {e}", file=sys.stderr)
             failed.append(slug.replace("-", " "))
     cache = item_levels([g for c in chars for g in c["gear_ids"]])
+    cards_dir = ROOT / "cards"
+    cards_dir.mkdir(exist_ok=True)
+    for n, ch in enumerate(chars):
+        if ch.get("render"):
+            try:
+                name = f"card{n}.jpg"
+                make_card_image(ch, cards_dir / name)
+                ch["card_file"] = name
+            except Exception as e:
+                print(f"카드 그림 실패 {ch['slug']}: {e}", file=sys.stderr)
     embeds, best = [], None
     for ch in chars:
         e, lv_d = build_embed(ch, prev, cache)
@@ -248,17 +297,26 @@ def main():
 
     HIST.mkdir(parents=True, exist_ok=True)
     record = dict(prev) if prev else {}
-    record.update({c["slug"]: c for c in chars})
+    record.update({c["slug"]: {k: v for k, v in c.items() if k != "card_file"} for c in chars})
     (HIST / f"{today}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
 
     if os.environ.get("DRY_RUN") == "1" or not os.environ.get("DISCORD_WEBHOOK"):
         (ROOT / "preview.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
         print(json.dumps(payload, ensure_ascii=False, indent=1))
         return
+    # 카드 그림을 첨부 파일로 함께 올린다 (multipart)
+    boundary = "----wowdaily" + str(int(time.time()))
+    parts = [(f'--{boundary}\r\nContent-Disposition: form-data; name="payload_json"\r\n'
+              f'Content-Type: application/json\r\n\r\n').encode() + json.dumps(payload).encode() + b"\r\n"]
+    for i, ch in enumerate(c for c in chars if c.get("card_file")):
+        data = (cards_dir / ch["card_file"]).read_bytes()
+        parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="files[{i}]"; filename="{ch["card_file"]}"\r\n'
+                      f'Content-Type: image/jpeg\r\n\r\n').encode() + data + b"\r\n")
+    body = b"".join(parts) + f"--{boundary}--\r\n".encode()
     req = urllib.request.Request(
-        os.environ["DISCORD_WEBHOOK"], data=json.dumps(payload).encode(),
-        headers={"Content-Type": "application/json", "User-Agent": UA}, method="POST")
-    urllib.request.urlopen(req, timeout=30)
+        os.environ["DISCORD_WEBHOOK"], data=body,
+        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": UA}, method="POST")
+    urllib.request.urlopen(req, timeout=60)
     print("posted", len(embeds), "characters")
     if not chars:
         sys.exit(1)
