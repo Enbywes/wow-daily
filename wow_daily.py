@@ -153,22 +153,37 @@ def delta_txt(now, before, digits=0):
     return f" ({'+' if d > 0 else ''}{d:,.{digits}f}{'%p' if digits else ''})"
 
 
-def make_card_image(ch, path):
-    """공식 전투정보실처럼 종족 배경 위에 캐릭터 전신을 크게 얹은 그림을 만든다."""
+FONT_PATHS = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/wqy/wqy-zenhei.ttc",
+]
+
+
+def _font(size, bold=True):
+    from PIL import ImageFont
+    order = FONT_PATHS if bold else FONT_PATHS[1:] + FONT_PATHS[:1]
+    for f in order:
+        if os.path.exists(f):
+            try:
+                return ImageFont.truetype(f, size, index=1 if "CJK" in f else 0)  # index 1 = KR
+            except Exception:
+                continue
+    return ImageFont.load_default()
+
+
+def make_card_image(ch, prev, path):
+    """공식 전투정보실처럼 종족 배경 + 캐릭터 전신 + 오른쪽에 정보 글을 그린 한 장."""
     from io import BytesIO
-    from PIL import Image, ImageFilter
+    from PIL import Image, ImageDraw, ImageFilter
 
     def load(url):
         req = urllib.request.Request(url, headers={"User-Agent": UA})
         return Image.open(BytesIO(urllib.request.urlopen(req, timeout=30).read()))
 
-    W, H = 960, 600
-    fg = load(ch["render"]).convert("RGBA")
-    box = fg.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
-    if box:
-        fg = fg.crop(box)
-    scale = (H * 0.94) / fg.height
-    fg = fg.resize((max(1, int(fg.width * scale)), int(fg.height * scale)), Image.LANCZOS)
+    W, H = 1200, 720
+    p = prev.get(ch["slug"]) or {}
+    ps = p.get("stats") or {}
     try:
         bg = load(ch["bg"]).convert("RGB")
         r = max(W / bg.width, H / bg.height)
@@ -177,13 +192,77 @@ def make_card_image(ch, path):
         bg = bg.crop((left, top, left + W, top + H)).convert("RGBA")
     except Exception:
         bg = Image.new("RGBA", (W, H), (30, 12, 10, 255))
+    out = bg
+    fg = load(ch["render"]).convert("RGBA")
+    box = fg.getchannel("A").point(lambda v: 255 if v > 20 else 0).getbbox()
+    if box:
+        fg = fg.crop(box)
+    scale = min((H * 0.92) / fg.height, 560 / fg.width)
+    fg = fg.resize((max(1, int(fg.width * scale)), int(fg.height * scale)), Image.LANCZOS)
+    x, y = 300 - fg.width // 2, H - fg.height - 10
     shade = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    sh = fg.getchannel("A").filter(ImageFilter.GaussianBlur(18))
-    x, y = (W - fg.width) // 2, H - fg.height - 6
-    shade.paste((0, 0, 0, 150), (x + 10, y + 12), sh)
-    out = Image.alpha_composite(bg, shade)
+    shade.paste((0, 0, 0, 150), (x + 12, y + 14), fg.getchannel("A").filter(ImageFilter.GaussianBlur(18)))
+    out = Image.alpha_composite(out, shade)
     out.alpha_composite(fg, (x, y))
-    out.convert("RGB").save(path, quality=88)
+
+    # 오른쪽 정보 판
+    panel = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    pd = ImageDraw.Draw(panel)
+    for i in range(160):
+        pd.rectangle([560 + i, 0, 561 + i, H], fill=(10, 6, 6, int(215 * i / 160)))
+    pd.rectangle([720, 0, W, H], fill=(10, 6, 6, 215))
+    out = Image.alpha_composite(out, panel)
+    d = ImageDraw.Draw(out)
+    color = CLASS_COLOR.get(ch["class_enum"], 0xCCCCCC)
+    ccol = ((color >> 16) & 255, (color >> 8) & 255, color & 255)
+    GOLD, WHITE, GREY, GREEN = (240, 200, 110), (240, 236, 228), (170, 160, 150), (110, 230, 120)
+    X = 690
+    d.text((X, 40), ch["name"], font=_font(54), fill=ccol, stroke_width=2, stroke_fill=(0, 0, 0))
+    lv_d = (ch["level"] - p["level"]) if p.get("level") else 0
+    d.text((X, 112), f'{ch["level"]}레벨', font=_font(44), fill=WHITE)
+    if lv_d > 0:
+        d.text((X + 170, 118), f"▲ +{lv_d}업!", font=_font(36), fill=GREEN)
+    d.text((X, 172), f'{ch["race"]} {ch["class"]}', font=_font(30, False), fill=GREY)
+    spec = f'특성 {ch["spec_points"]}' + (f' {ch["main_spec"]}' if ch["main_spec"] else "")
+    d.text((X, 210), spec, font=_font(30, False), fill=GREY)
+    yy = 250
+    if ch["guild"]:
+        d.text((X, yy), f'<{ch["guild"]}>', font=_font(30), fill=GOLD)
+        yy += 40
+    d.line([X, yy + 12, W - 40, yy + 12], fill=(120, 90, 40), width=2)
+    yy += 30
+
+    rows = []
+    ilvl = ch.get("avg_ilvl")
+    if ilvl:
+        rows.append(("평균 템렙", f"{ilvl:.1f}", ilvl - p["avg_ilvl"] if p.get("avg_ilvl") else 0, 1))
+    caster = (ch["stats"].get("SPELLPOWER") or 0) > (ch["stats"].get("ATTACKPOWER") or 0)
+    keys = [("SPELLPOWER", "주문력"), ("ATTACKPOWER", "전투력")] if caster else [("ATTACKPOWER", "전투력"), ("SPELLPOWER", "주문력")]
+    keys += [("CRITICALSTRIKE", "치명타"), ("HEALTH", "생명력"), ("MANA", "마나"), ("ARMOR", "방어도"),
+             ("STRENGTH", "힘"), ("AGILITY", "민첩"), ("INTELLECT", "지능"), ("STAMINA", "체력"), ("SPIRIT", "정신")]
+    for k, lab in keys:
+        v = ch["stats"].get(k)
+        if not v:
+            continue
+        dg = 2 if k == "CRITICALSTRIKE" else 0
+        txt = f"{v:,.2f}%" if dg else f"{v:,.0f}"
+        dv = (v - ps[k]) if k in ps else 0
+        rows.append((lab, txt, dv, dg))
+    fl, fv, fd = _font(26, False), _font(30), _font(24)
+    colw = (W - 40 - X) // 2
+    for n, (lab, txt, dv, dg) in enumerate(rows[:12]):
+        cx = X + (n % 2) * colw
+        cy = yy + (n // 2) * 62
+        d.text((cx, cy), lab, font=fl, fill=GREY)
+        d.text((cx + 110, cy - 3), txt, font=fv, fill=WHITE)
+        if round(dv, dg or 0):
+            tw = d.textlength(txt, font=fv)
+            d.text((cx + 118 + tw, cy + 2), f"+{dv:,.{dg}f}" if dv > 0 else f"{dv:,.{dg}f}", font=fd,
+                   fill=GREEN if dv > 0 else (230, 100, 90))
+    if ch["updated"]:
+        u = dt.datetime.fromisoformat(ch["updated"].replace("Z", "+00:00")).astimezone(KST)
+        d.text((X, H - 46), f"전투정보실 갱신 {u.month}/{u.day} {u:%H:%M}", font=_font(22, False), fill=(130, 120, 110))
+    out.convert("RGB").save(path, quality=90)
 
 
 def previous_record(today):
@@ -251,6 +330,12 @@ def build_embed(ch, prev, ilvl_cache):
     if ch.get("avatar"):
         embed["thumbnail"] = {"url": ch["avatar"]}
     if ch.get("card_file"):
+        # 그림 안에 정보가 다 들어 있으니 카드 글은 짧게
+        embed["description"] = (f'**{ch["level"]}레벨**' + (f"  🔥 +{lv_d}업!" if lv_d > 0 else "")
+                                + f"\n🔗 [전투정보실에서 보기]({link})")
+        embed.pop("fields", None)
+        embed.pop("footer", None)
+        embed.pop("thumbnail", None)
         embed["image"] = {"url": f"attachment://{ch['card_file']}"}
     elif ch.get("render"):
         embed["image"] = {"url": ch["render"]}
@@ -277,7 +362,7 @@ def main():
         if ch.get("render"):
             try:
                 name = f"card{n}.jpg"
-                make_card_image(ch, cards_dir / name)
+                make_card_image(ch, prev, cards_dir / name)
                 ch["card_file"] = name
             except Exception as e:
                 print(f"카드 그림 실패 {ch['slug']}: {e}", file=sys.stderr)

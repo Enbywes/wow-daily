@@ -27,7 +27,7 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
-      - run: pip install -q pillow
+      - run: sudo apt-get install -y -qq fonts-noto-cjk >/dev/null && pip install -q pillow
       - name: 전투정보실 읽고 디스코드에 올리기
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
