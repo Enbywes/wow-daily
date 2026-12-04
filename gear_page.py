@@ -272,9 +272,14 @@ def tabs(on):
             f'<a class="{"on" if on == "craft" else ""}" href="crafting.html">⚒️ 전문기술</a></div>')
 
 
+def ilvl_top(o):
+    """같은 레벨대 같은 부위 아이템의 90% 이상보다 아이템 레벨이 높다."""
+    return o["peers"] >= 5 and o.get("ilvl_below", 0) >= 0.9
+
+
 def is_good(o):
-    """같은 레벨대 같은 부위에서 아이템 레벨 3위 안, 또는 친구 직업 하나라도 능력치 3위 안 (비교 대상 5개 이상)."""
-    if o["peers"] >= 5 and o["ilvl_rank"] <= 3:
+    """아이템 레벨이 같은 레벨대 상위 10%, 또는 친구 직업 하나라도 능력치 3위 안 (비교 대상 5개 이상)."""
+    if ilvl_top(o):
         return True
     return any(v["rank"] <= 3 and v["of"] >= 5 for v in o["cls"].values())
 
@@ -289,16 +294,17 @@ def recipe_text(o):
             url = f'https://www.wowhead.com/forever/ko/item={p["id"]}'
             parts.append(f'<a href="{url}" target="_blank" rel="noopener"><b>{html.escape(p["name"])}</b></a>{sk}<br>'
                          f'{html.escape(w)}')
-        return "도안: " + "<br>".join(parts)
-    return "도안: <b>기술 전문가(트레이너)에게 배움</b>"
+        return "📜 " + "<br>📜 ".join(parts)
+    return "📜 <b>기술 전문가(트레이너)에게 배움</b>"
 
 
 def craft_card(o):
     band = next((f"{lo}-{hi}" for lo, hi in BANDS if lo <= o["rl"] <= hi), "50-60")
     slot = SLOT_NAME.get(o["slot"].split(":")[0], o["inv"])
     why = []
-    if o["peers"] >= 5 and o["ilvl_rank"] <= 3:
-        why.append(f'<span class="top">같은 레벨 {html.escape(slot)} {o["peers"]}개 중 아이템 레벨 {o["ilvl_rank"]}위</span>')
+    if ilvl_top(o):
+        why.append(f'<span class="top">아이템 레벨이 같은 레벨 {html.escape(slot)} {o["peers"]}개 중 '
+                   f'{round(o["ilvl_below"] * 100)}%보다 높음</span>')
     for v in sorted(o["cls"].values(), key=lambda v: v["rank"]):
         if v["rank"] <= 3 and v["of"] >= 5:
             why.append(f'<span class="top">{html.escape(v["ko"])} 능력치 {v["rank"]}위 / {v["of"]}개</span>')
@@ -322,7 +328,7 @@ def write_crafting(updated=None):
     page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>전문기술 추천 제작품</title>
 <style>{CSS}{TABS_CSS}{CRAFT_CSS}</style></head><body><main>
-<header><h1>⚒️ 만들면 좋은 제작품</h1><p>같은 착용 레벨(2레벨 아래까지) 같은 부위 아이템과 비교해 아이템 레벨이나 능력치가 3위 안인 것만 모았어요 · 호드 기준</p></header>
+<header><h1>⚒️ 만들면 좋은 제작품</h1><p>같은 착용 레벨(2레벨 아래까지) 같은 부위 아이템과 비교해 아이템 레벨이 상위 10%이거나 능력치가 3위 안인 것만 모았어요 · 호드 기준</p></header>
 {tabs("craft")}
 <div class="chips">{pbtn}</div><div class="chips">{bbtn}</div><p class="hint" id="cnt"></p>
 <div class="clist">{cards}</div>

@@ -135,8 +135,8 @@ def main():
     # ── 3. 비교 대상 ──
     pool = {}
     for cid in (2, 4):
-        for lo, hi in ((1, 20), (21, 35), (36, 45), (46, 52), (53, 57), (58, 60)):
-            for it in api.search(**{"required_level": f"[{lo},{hi}]", "item_class.id": str(cid)}):
+        for lv in range(0, 61):  # 검색 한 번에 결과 수 제한이 있어 레벨마다 나눠 찾는다
+            for it in api.search(**{"required_level": str(lv), "item_class.id": str(cid)}):
                 if (it.get("quality") or {}).get("type") in QUAL_OK:
                     pool[it["id"]] = it
     print("pool search", len(pool), "elapsed", int(time.time() - t0), file=sys.stderr)
@@ -160,6 +160,8 @@ def main():
         peers = [x for x in by_slot.get(sk, []) if rl - 2 <= (x.get("required_level") or 1) <= rl]
         lv = sorted({x["level"] for x in peers}, reverse=True)
         ilvl_rank = 1 + sum(1 for x in peers if x["level"] > it["level"])
+        others = [x for x in peers if x["id"] != iid]
+        ilvl_below = sum(1 for x in others if x["level"] < it["level"]) / len(others) if others else 0
         st = ga.stats_of(it.get("preview_item") or {})
         cls_rank = {}
         for cls, w in ga.WEIGHTS.items():
@@ -179,11 +181,12 @@ def main():
         out.append({"id": iid, "name": it["name"], "prof": c["prof"], "rl": rl, "ilvl": it["level"],
                     "q": it["quality"]["type"], "slot": sk, "inv": it["inventory_type"]["name"],
                     "sub": it["item_subclass"]["name"], "peers": len(peers), "ilvl_rank": ilvl_rank,
-                    "ilvl_max": lv[0] if lv else it["level"], "cls": cls_rank,
+                    "ilvl_max": lv[0] if lv else it["level"], "ilvl_below": round(ilvl_below, 3), "cls": cls_rank,
                     "patterns": c.get("patterns", []), "trainer": bool(c.get("recipe_id")) and not c.get("patterns"),
                     "pv": it.get("preview_item")})
     # 아이콘은 쓸 것만
-    good = [o for o in out if o["ilvl_rank"] <= 3 or any(v["rank"] <= 3 for v in o["cls"].values())]
+    import gear_page
+    good = [o for o in out if gear_page.is_good(o)]
     with ThreadPoolExecutor(8) as ex:
         icons = dict(zip([o["id"] for o in good], ex.map(api.icon, [o["id"] for o in good])))
     for o in out:
