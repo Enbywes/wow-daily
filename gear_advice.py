@@ -6,7 +6,8 @@
 점수 = 능력치 × 가중치의 합 (+ 무기 초당 공격력 × 무기 가중치)
 가중치는 그 특성의 주 능력치 1점을 1.0으로 둔 값이다. 근거는 WEIGHTS 옆 설명에 적었다.
 
-한계: 구하는 곳(드롭·퀘스트·상인)은 블리자드 API에 없다. API에 없는 포에버 신규 아이템은 후보에서 빠진다.
+구하는 곳은 QuestieDB(https://github.com/Questie/QuestieDB, GPLv3) 자료로 만든 data/item_sources.json 에서 붙인다.
+한계: API에 없는 포에버 신규 아이템은 후보에서 빠진다. 제작·필드 드롭은 구하는 곳이 비어 있을 수 있다.
 임의 접미사 아이템(…의 올빼미 등)은 API에 능력치가 없어 후보에서 빠진다.
 """
 import base64
@@ -195,6 +196,31 @@ def usable(it, ch):
     return SLOT_OF.get(inv) is not None
 
 
+SOURCES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "item_sources.json")
+SOURCES = json.load(open(SOURCES_PATH, encoding="utf-8")) if os.path.exists(SOURCES_PATH) else {}
+
+
+def where(iid, faction):
+    """구하는 곳 한 줄 (자료: QuestieDB, GPLv3)."""
+    side = "H" if faction == "HORDE" else "A"
+    parts = []
+    for s in SOURCES.get(str(iid), []):
+        if s.get("side") and side not in s["side"]:
+            continue
+        z = f' ({s["zone"]})' if s.get("zone") else ""
+        if s["t"] == "drop":
+            parts.append(f'{s["name"]}{z} 처치')
+        elif s["t"] == "world":
+            parts.append(f'필드 드롭{" · " + s["zone"] if s.get("zone") else ""}')
+        elif s["t"] == "vendor":
+            parts.append(f'상인 {s["name"]}{z}')
+        elif s["t"] == "quest":
+            parts.append(f'퀘스트 「{s["name"]}」{z}' if s.get("name") else f"퀘스트 보상{z}")
+        elif s["t"] == "object":
+            parts.append("필드 드롭·보물상자")
+    return " / ".join(dict.fromkeys(parts))
+
+
 def advise(api, ch, pool):
     w = weights_for(ch["cls"], ch["spec"])
     gear = ch["gear"]
@@ -239,7 +265,7 @@ def advise(api, ch, pool):
             seen.update((c["name"], key))
             gain = c["score"] - worst["score"]
             if gain >= max(3, worst["score"] * 0.15):
-                picks.append({**c, "gain": round(gain, 1)})
+                picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"])})
             if len(picks) == 2:
                 break
         out.append({"slot": SLOT_KO.get(slot.replace("weapon1h", "weapon").replace("weapon2h", "weapon"), slot),
