@@ -211,24 +211,49 @@ SOURCES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", 
 SOURCES = json.load(open(SOURCES_PATH, encoding="utf-8")) if os.path.exists(SOURCES_PATH) else {}
 
 
-def where(iid, faction):
-    """구하는 곳 한 줄 (자료: QuestieDB, GPLv3)."""
+RECIPES = {}  # 제작 아이템 이름 → 전문기술 (run() 에서 블리자드 API로 채움)
+
+
+def load_recipes(api):
+    try:
+        for p in api.get("/data/wow/profession/index").get("professions", []):
+            if not p.get("name"):
+                continue
+            d = api.get(f"/data/wow/profession/{p['id']}")
+            for t in d.get("skill_tiers") or []:
+                st = api.get(f"/data/wow/profession/{p['id']}/skill-tier/{t['id']}")
+                for c in st.get("categories", []):
+                    for r in c.get("recipes", []):
+                        RECIPES.setdefault(r["name"], p["name"])
+    except Exception as e:
+        print("제작법 목록 실패", e, file=sys.stderr)
+
+
+def where(iid, faction, name=None):
+    """구하는 곳 한 줄 (자료: QuestieDB GPLv3 + 블리자드 제작법 목록)."""
     side = "H" if faction == "HORDE" else "A"
     parts = []
     for s in SOURCES.get(str(iid), []):
         if s.get("side") and side not in s["side"]:
             continue
-        z = f' ({s["zone"]})' if s.get("zone") else ""
+        z = s.get("zone") or ""
         if s["t"] == "drop":
-            parts.append(f'{s["name"]}{z} 처치')
+            if s.get("dungeon"):
+                parts.append(f'던전 {z} · {"보스 " if s.get("boss") and not s.get("rare") else ""}{s["name"]}')
+            elif s.get("rare"):
+                parts.append(f'희귀 몹 {s["name"]}' + (f" ({z})" if z else ""))
+            else:
+                parts.append(f'필드 몬스터 {s["name"]}' + (f" ({z})" if z else ""))
         elif s["t"] == "world":
-            parts.append(f'필드 드롭{" · " + s["zone"] if s.get("zone") else ""}')
+            parts.append(("던전 드롭" if s.get("dungeon") else "필드 드롭(여러 몹)") + (f" · {z}" if z else ""))
         elif s["t"] == "vendor":
-            parts.append(f'상인 {s["name"]}{z}')
+            parts.append(f'상인 {s["name"]}' + (f" ({z})" if z else ""))
         elif s["t"] == "quest":
-            parts.append(f'퀘스트 「{s["name"]}」{z}' if s.get("name") else f"퀘스트 보상{z}")
+            parts.append((f'퀘스트 「{s["name"]}」' if s.get("name") else "퀘스트 보상") + (f" ({z})" if z else ""))
         elif s["t"] == "object":
             parts.append("필드 드롭·보물상자")
+    if name and name in RECIPES:
+        parts.insert(0, f"제작: {RECIPES[name]}")
     return " / ".join(dict.fromkeys(parts))
 
 
@@ -279,7 +304,7 @@ def advise(api, ch, pool):
                 continue
             seen.update((c["name"], key))
             gain = c["score"] - worst["score"]
-            picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"]),
+            picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"], c["name"]),
                           "url": f"https://www.wowhead.com/forever/ko/item={c['id']}"})
             if len(picks) == 3:
                 break
@@ -295,6 +320,8 @@ def run(api=None):
     """친구들 추천을 만들어 돌려준다. 아이템 하나하나 불러오는 데 몇 분 걸린다."""
     from concurrent.futures import ThreadPoolExecutor
     api = api or Api()
+    load_recipes(api)
+    print("제작법", len(RECIPES), file=sys.stderr)
     chars = []
     for i, slug in enumerate(CONFIG["characters"]):
         if i:
