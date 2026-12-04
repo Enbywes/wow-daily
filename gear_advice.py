@@ -264,9 +264,9 @@ def advise(api, ch, pool):
                 continue
             seen.update((c["name"], key))
             gain = c["score"] - worst["score"]
-            if gain >= max(3, worst["score"] * 0.15):
-                picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"])})
-            if len(picks) == 2:
+            picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"]),
+                          "url": f"https://www.wowhead.com/forever/ko/item={c['id']}"})
+            if len(picks) == 3:
                 break
         out.append({"slot": SLOT_KO.get(slot.replace("weapon1h", "weapon").replace("weapon2h", "weapon"), slot),
                     "now": worst, "picks": picks, "pool": len(cands.get(slot, []))})
