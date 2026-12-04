@@ -3,5 +3,7 @@ name = "horde-herald"
 main = "worker.js"
 compatibility_date = "2025-06-01"
 workers_dev = true
+# 명각 개인 Cloudflare 계정 (회사 계정 말고)
+account_id = "f9965cc67ead41a89b0ab28068db1c28"
 # Cloudflare 화면에서 넣은 DISCORD_PUBLIC_KEY 를 지우지 않고 그대로 둔다
 keep_vars = true
