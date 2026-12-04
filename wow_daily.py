@@ -126,14 +126,22 @@ def item_levels(ids):
                 headers={"Authorization": "Basic " + base64.b64encode(f"{cid}:{sec}".encode()).decode(), "User-Agent": UA})
             token = json.loads(urllib.request.urlopen(req, timeout=30).read())["access_token"]
             for i in need:
-                try:
-                    j = json.loads(http_get(
-                        f"https://kr.api.blizzard.com/data/wow/item/{i}?namespace=static-forever-kr&locale=ko_KR",
-                        {"Authorization": f"Bearer {token}"}))
-                    if j.get("level"):
-                        cache[str(i)] = j["level"]
-                except Exception as e:  # 일부 아이템은 404가 난다는 보고가 있음
-                    print(f"item {i}: {e}", file=sys.stderr)
+                # 와우 포에버 전용 아이템은 forever, 옛 아이템은 다른 이름표에 있을 수 있어 차례로 본다
+                for ns in ("static-forever-kr", "static-classic-kr", "static-classic1x-kr", "static-kr",
+                           "static-forever-us", "static-classic-us"):
+                    region = ns.rsplit("-", 1)[1]
+                    try:
+                        j = json.loads(http_get(
+                            f"https://{region}.api.blizzard.com/data/wow/item/{i}?namespace={ns}&locale=ko_KR",
+                            {"Authorization": f"Bearer {token}"}))
+                        if j.get("level"):
+                            cache[str(i)] = j["level"]
+                            print(f"item {i}: {j['level']} ({ns})", file=sys.stderr)
+                            break
+                    except Exception as e:
+                        last = e
+                else:
+                    print(f"item {i}: 못 찾음 ({last})", file=sys.stderr)
             ILVL_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
         except Exception as e:
             print(f"아이템 레벨 조회 실패: {e}", file=sys.stderr)
