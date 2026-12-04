@@ -123,7 +123,7 @@ function drawBlobs(){let s='';
 function draw(){
  svg.setAttribute('viewBox',vb.map(v=>v.toFixed(1)).join(' '));
  const W=fig.clientWidth||600,k=vb[2]/W,R=r=>(r*k).toFixed(2),T=(x,y)=>PX(x,y).map(v=>v.toFixed(1));let pins=[],gt='',hubs='';
- HUB.forEach(h=>{const[x,y]=T(h[1],h[2]);hubs+=`<g><rect x="${x-R(5)}" y="${y-R(5)}" width="${R(10)}" height="${R(10)}" fill="${h[3]}" stroke="#fff" stroke-width="${R(1.5)}" transform="rotate(45 ${x} ${y})"/><text x="${+x+ +R(9)}" y="${+y+ +R(4)}" font-size="${R(12)}" fill="#1c2318" style="stroke-width:${R(3)}px">${h[0]}</text></g>`});
+ HUB.forEach(h=>{const[x,y]=T(h[1],h[2]);const L=+x>vb[0]+vb[2]-R(120)-56*k;hubs+=`<g><rect x="${x-R(5)}" y="${y-R(5)}" width="${R(10)}" height="${R(10)}" fill="${h[3]}" stroke="#fff" stroke-width="${R(1.5)}" transform="rotate(45 ${x} ${y})"/><text x="${L?+x-R(9):+x+ +R(9)}" y="${+y+ +R(4)}"${L?' text-anchor="end"':''} font-size="${R(12)}" fill="#1c2318" style="stroke-width:${R(3)}px">${h[0]}</text></g>`});
  if(cur===0){
   B.filter(b=>!b.x).forEach(b=>{const c=b.pin?{x:b.pin[0],y:b.pin[1]}:clusters(b.q.flatMap(ptsOf),9)[0];if(c)pins.push({x:c.x,y:c.y,lab:b.n,big:1,cls:'bpin',d:b.n,ring:b.c})});
   legend.innerHTML='<span>노란 구역 = 퀘스트 몹·물건이 있는 곳. 번호를 누르면 그 묶음으로 가요. 휠이나 두 손가락으로 확대·축소, 끌어서 이동.</span>';
