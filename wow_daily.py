@@ -102,7 +102,7 @@ def fetch_character(slug):
         "honor_kills": ((c.get("pvp") or {}).get("honorableKills") or {}).get("value", 0),
         "updated": (c.get("lastUpdatedTimestamp") or {}).get("iso8601"),
         "stats": stats,
-        "gear_ids": [v["id"] for v in gear.values() if isinstance(v, dict) and v.get("id")],
+        "gear_ids": [v["id"] for k, v in gear.items() if isinstance(v, dict) and v.get("id") and k not in ("shirt", "tabard")],
         "avatar": ((c.get("media") or {}).get("avatar") or c.get("avatar") or {}).get("url"),
         "render": (((c.get("render") or {}).get("foreground") or {}).get("url")
                    or ((c.get("media") or {}).get("main-raw") or {}).get("url")),
@@ -114,9 +114,9 @@ def fetch_character(slug):
 def item_levels(ids):
     """API 키가 있으면 아이템 레벨을 구한다. 한 번 구한 값은 저장해 둔다."""
     cid, sec = os.environ.get("BLIZZARD_CLIENT_ID"), os.environ.get("BLIZZARD_CLIENT_SECRET")
-    if not cid or not sec:
-        return {}
     cache = json.loads(ILVL_CACHE.read_text()) if ILVL_CACHE.exists() else {}
+    if not cid or not sec:
+        return cache
     need = [i for i in ids if str(i) not in cache]
     if need:
         try:
