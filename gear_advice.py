@@ -154,6 +154,13 @@ class Api:
                 return out
             page += 1
 
+    def icon(self, iid):
+        try:
+            m = self.get(f"/data/wow/media/item/{iid}")
+            return next((a["value"] for a in m.get("assets", []) if a["key"] == "icon"), None)
+        except Exception:
+            return None
+
     def item(self, iid):
         if iid not in self.cache:
             try:
@@ -231,7 +238,10 @@ def advise(api, ch, pool):
         slot = {"leftFinger": "finger", "rightFinger": "finger", "leftTrinket": "trinket", "rightTrinket": "trinket"}.get(k, k)
         if slot == "weapon":
             slot = "weapon2h" if g["inventory_type"]["type"] == "TWOHWEAPON" else "weapon1h"
-        cur.setdefault(slot, []).append({"name": g["name"], "score": round(score(stats_of(g), w), 1), "id": g["id"]})
+        icon = next((a["value"] for a in ((g.get("media") or {}).get("content") or {}).get("assets", [])
+                     if a.get("key") == "icon"), None)
+        cur.setdefault(slot, []).append({"name": g["name"], "score": round(score(stats_of(g), w), 1), "id": g["id"],
+                                         "pv": g, "icon": icon, "url": f"https://www.wowhead.com/forever/ko/item={g['id']}"})
     # 무기: 지금 양손이면 양손끼리, 한손이면 한손끼리 비교
     cands = {}
     for it in pool:
@@ -251,7 +261,8 @@ def advise(api, ch, pool):
                                             "rep": (rq.get("display_string") or "") if rq else "",
                                             "q": it["quality"]["type"], "score": round(s, 1),
                                             "bind": (p.get("binding") or {}).get("type"),
-                                            "stats": {k: v for k, v in st.items() if w.get(k)}})
+                                            "stats": {k: v for k, v in st.items() if w.get(k)},
+                                            "pv": p, "level": it.get("level")})
     out = []
     for slot, have in cur.items():
         worst = min(have, key=lambda x: x["score"])
@@ -269,42 +280,59 @@ def advise(api, ch, pool):
             if len(picks) == 3:
                 break
         out.append({"slot": SLOT_KO.get(slot.replace("weapon1h", "weapon").replace("weapon2h", "weapon"), slot),
-                    "now": worst, "picks": picks, "pool": len(cands.get(slot, []))})
+                    "key": slot, "now": worst, "have": have, "picks": picks, "pool": len(cands.get(slot, []))})
+    order = ["head", "neck", "shoulder", "back", "chest", "wrist", "hand", "waist", "leg", "foot", "finger", "trinket",
+             "weapon2h", "weapon1h", "offhand", "ranged"]
+    out.sort(key=lambda a: order.index(a["key"]) if a["key"] in order else 99)
     return out
 
 
-def main():
-    api = Api()
-    pool = {}
+def run(api=None):
+    """친구들 추천을 만들어 돌려준다. 아이템 하나하나 불러오는 데 몇 분 걸린다."""
+    from concurrent.futures import ThreadPoolExecutor
+    api = api or Api()
     chars = []
     for i, slug in enumerate(CONFIG["characters"]):
         if i:
             time.sleep(2)
-        chars.append(fetch_profile(slug))
+        try:
+            chars.append(fetch_profile(slug))
+        except Exception as e:
+            print(f"{slug}: {e}", file=sys.stderr)
+    if not chars:
+        return []
     lvl_min = max(1, min(c["level"] for c in chars) - 8)
     lvl_max = max(c["level"] for c in chars)
+    pool = {}
     for cid in (2, 4):
         for it in api.search(**{"required_level": f"[{lvl_min},{lvl_max}]", "item_class.id": str(cid)}):
             pool[it["id"]] = it
-    print("후보 수", len(pool), file=sys.stderr)
     # 검색 결과는 이름이 여러 언어 묶음이라, 아이템을 하나씩 한국어로 다시 불러 온다
-    from concurrent.futures import ThreadPoolExecutor
     ids = [i for i in pool if (pool[i].get("quality") or {}).get("type") not in ("POOR", "COMMON")]
     with ThreadPoolExecutor(8) as ex:
         fulls = dict(zip(ids, ex.map(api.item, ids)))
     pool = {i: f for i, f in fulls.items() if f}
-    print("자세히 불러온 수", len(pool), file=sys.stderr)
+    print("후보 아이템", len(pool), file=sys.stderr)
     result = []
     for ch in chars:
         ch_pool = [it for it in pool.values() if (it.get("required_level") or 1) >= ch["level"] - 8]
-        result.append({k: ch[k] for k in ("slug", "name", "level", "cls_ko", "spec", "spec_ko")} |
+        result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction")} |
                       {"advice": advise(api, ch, ch_pool)})
-    txt = json.dumps(result, ensure_ascii=False)
-    print("=====ADVICE=====")
-    print(txt)
-    print("=====END=====")
-    with open("advice.json", "w") as f:
-        f.write(txt)
+    need = sorted({p["id"] for c in result for a in c["advice"] for p in a["picks"]})
+    with ThreadPoolExecutor(8) as ex:
+        icons = dict(zip(need, ex.map(api.icon, need)))
+    for c in result:
+        for a in c["advice"]:
+            for p in a["picks"]:
+                p["icon"] = icons.get(p["id"])
+    return result
+
+
+def main():
+    result = run()
+    import gear_page
+    gear_page.write_site(result)
+    print("pages", len(result), file=sys.stderr)
 
 
 if __name__ == "__main__":
