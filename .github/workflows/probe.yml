@@ -2,6 +2,7 @@ name: probe
 on:
   push:
     branches: [claude/probe-api]
+    paths-ignore: ["tools/**", "NOTICE.md"]
 jobs:
   p:
     runs-on: ubuntu-latest
