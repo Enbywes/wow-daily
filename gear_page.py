@@ -202,6 +202,17 @@ def crop_render(url, dest):
         return False
 
 
+def guide_links():
+    """guides/index.json 목록을 레벨 순서대로 카드로."""
+    try:
+        with open(os.path.join(ROOT, "guides", "index.json"), encoding="utf-8") as f:
+            gs = sorted(json.load(f), key=lambda g: (g["min"], g["max"]))
+    except Exception:
+        return ""
+    return "".join(f'<a href="guides/{urllib.parse.quote(g["file"])}"><b>{html.escape(g["name"])} ({html.escape(g["side"])})</b><br>'
+                   f'<span class="src">{g["min"]}~{g["max"]}레벨 · 퀘스트 묶음 {g["bundles"]}개</span></a>' for g in gs)
+
+
 def write_site(result):
     os.makedirs(SITE, exist_ok=True)
     os.makedirs(os.path.join(SITE, "img"), exist_ok=True)
@@ -224,7 +235,7 @@ def write_site(result):
 <style>{CSS}{TABS_CSS}</style></head><body><main><header><h1>⚔️ 호드 전령 · 내 아이템 보기</h1><p>{updated} 기준</p></header>
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
 <div class="cards" style="margin-top:14px">{links}</div>
-<h2 style="margin-top:22px">🗺️ 지역 가이드</h2><div class="cards" style="margin-top:10px"><a href="guides/stranglethorn-horde.html"><b>가시덤불 골짜기 (호드)</b><br><span class="src">30~47레벨 · 퀘스트 묶음과 순서</span></a></div>{FOOT}</main></body></html>""")
+<h2 style="margin-top:22px">🗺️ 지역 가이드</h2><div class="cards" style="margin-top:10px">{guide_links()}</div>{FOOT}</main></body></html>""")
     with open(os.path.join(SITE, ".nojekyll"), "w") as f:
         f.write("")
     write_crafting()
