@@ -426,7 +426,7 @@ def write_crafting(updated=None):
     sbtn = '<span class="lab">능력치</span><button data-s="all" class="on">전체</button>' + "".join(
         f'<button data-s="{k}">{v}</button>' for k, v, _, _ in STATS)
     cards = "".join(craft_card(o) for o in items)
-    books = "".join(book_card(b) for b in data.get("book", []))
+    books = "".join(book_card(b) for b in data.get("book", []) if b.get("name"))
     page = f"""<!doctype html><html lang="ko"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>전문기술 추천 제작품</title>
 <style>{CSS}{TABS_CSS}{CRAFT_CSS}</style></head><body><main>
