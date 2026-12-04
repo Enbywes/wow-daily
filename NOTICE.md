@@ -3,3 +3,5 @@
 `data/item_sources.json`(아이템을 어디서 구하는지)은 [QuestieDB](https://github.com/Questie/QuestieDB)의
 포에버 자료에서 `tools/build_sources.py`로 뽑아 만들었습니다. QuestieDB는 GPLv3 라이선스이며,
 이 파일과 그것을 만드는 스크립트도 GPLv3 조건을 따릅니다. Questie 이름과 로고는 쓰지 않습니다.
+
+`guides/` 지역 가이드의 퀘스트 레벨·좌표·이름도 같은 QuestieDB 포에버 자료(한국어 이름 포함)에서 뽑아 정리했습니다(GPLv3).

@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>가시덤불 골짜기 동선</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Do+Hyeon&family=Noto+Sans+KR:wght@400;600;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday hobby, a friend's field notes for one jungle map
+   IDEA a ranger's jungle field map with numbered hunting grounds
+   PICTURE the zone drawn from coordinates with numbered bundle circles
+   COLOUR deep jungle green ground band, sand paper, Horde red accent, sea teal
+   TYPE Do Hyeon display + Noto Sans KR text
+   LAYOUT laptop: map sticky left, route right; phone: title, map, route */
+:root{color-scheme:light dark;--bg:light-dark(#f6f1e4,#11180f);--paper:light-dark(#fffdf6,#18211a);--ink:light-dark(#1d2418,#ece6d4);--mute:light-dark(#5b6352,#a9ad99);--line:light-dark(#ddd3bb,#2d3a2c);--jungle:#1f5a32;--jungle2:#2e7a44;--sea:light-dark(#9fd0cf,#1d4c55);--sea2:light-dark(#7fbcbd,#163c44);--land:light-dark(#3f8a4c,#2f6d3c);--land2:light-dark(#2f7340,#245a31);--red:#b3261e;--sand:light-dark(#e9d9a8,#5b5236);--gold:#c98a12}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+a{color:inherit}
+.pad{padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
+.hero{background:var(--jungle);color:#f4f0e0;margin-top:calc(-1*env(safe-area-inset-top,0px));padding-top:calc(env(safe-area-inset-top,0px) + 32px);padding-bottom:28px}
+.hero .in{max-width:1240px;margin:0 auto;display:grid;gap:20px}
+h1{font:400 clamp(34px,6vw,52px)/1.05 "Do Hyeon",sans-serif;margin:0;letter-spacing:-.01em}
+.lead{margin:0;max-width:60ch;color:#dfe8d6}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(9.5em,1fr));gap:10px}
+.fact{background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.18);border-radius:10px;padding:10px 12px}
+.fact b{display:block;font:400 26px/1.1 "Do Hyeon",sans-serif;color:#fff;white-space:nowrap}
+.fact span{font-size:13px;color:#cfdcc4}
+.trip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.leg{border-radius:8px;padding:8px 10px;font-size:13px;color:#fff}
+.leg b{display:block;font:400 18px/1.2 "Do Hyeon",sans-serif}
+.l1{background:#2e7a44}.l2{background:#a06a10}.l3{background:var(--red)}
+.main{max-width:1240px;margin:0 auto;display:grid;gap:28px;padding-block:28px 48px}
+@media(min-width:900px){.main{grid-template-columns:minmax(0,5fr) minmax(0,7fr);align-items:start}.mapbox{position:sticky;top:12px}}
+.mapbox{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:10px}
+.fig{position:relative;height:min(78vh,640px)}
+.fig svg{position:absolute;inset:0;width:100%;height:100%}
+.maphint{font-size:13px;color:var(--mute);margin:6px 4px 0}
+svg text{paint-order:stroke;stroke:var(--paper);stroke-width:4px;font-family:"Noto Sans KR",sans-serif}
+.spot{cursor:pointer}
+.spot circle.r{transition:r .2s}
+.spot.on circle.r{stroke:#fff;stroke-width:.7}
+h2{font:400 30px/1.15 "Do Hyeon",sans-serif;margin:0 0 6px}
+.visit{margin-top:8px}
+.visit>h2 small{font:600 14px "Noto Sans KR";color:var(--mute);margin-left:6px}
+.vnote{margin:0 0 12px;color:var(--mute)}
+.card{background:var(--paper);border:1px solid var(--line);border-radius:14px;margin:0 0 14px;overflow:hidden;scroll-margin-top:12px}
+.card.on{border-color:var(--gold);box-shadow:0 0 0 2px var(--gold)}
+.ch{display:grid;grid-template-columns:auto 1fr auto;gap:12px;align-items:center;padding:12px 14px;border-bottom:1px solid var(--line)}
+.num{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;color:#fff;font:400 22px "Do Hyeon"}
+.ch h3{margin:0;font:400 22px/1.2 "Do Hyeon",sans-serif}
+.ch .sub{font-size:13px;color:var(--mute)}
+.cnt{font-size:13px;color:var(--mute);white-space:nowrap}
+.tip{margin:0;padding:10px 14px;background:color-mix(in srgb,var(--sand) 45%,transparent);font-size:15px}
+.tip b{color:var(--ink)}
+ul.q{list-style:none;margin:0;padding:4px 0}
+.q li{display:grid;grid-template-columns:auto auto 1fr;gap:10px;align-items:start;padding:8px 14px}
+.q li+li{border-top:1px dashed var(--line)}
+.q input{width:20px;height:20px;margin:3px 0 0;accent-color:var(--jungle2)}
+.lv{font:600 13px/1 "Noto Sans KR";background:var(--jungle2);color:#fff;border-radius:6px;padding:5px 6px;margin-top:2px;white-space:nowrap}
+.q .nm{font-weight:600}
+.q .nm a{text-decoration:none;border-bottom:1px solid color-mix(in srgb,var(--ink) 30%,transparent)}
+.q .d{font-size:14px;color:var(--mute)}
+.co{white-space:nowrap;font-variant-numeric:tabular-nums;color:var(--ink)}
+.tag{display:inline-block;font-size:12px;border-radius:5px;padding:1px 6px;margin-left:4px;vertical-align:2px;white-space:nowrap}
+.t-party{background:var(--red);color:#fff}.t-bb{background:var(--sand);color:#3a3010}.t-later{background:var(--line);color:var(--ink)}
+.q li.done .nm,.q li.done .d{opacity:.45;text-decoration:line-through}
+.arrive{background:var(--paper);border:1px solid var(--line);border-left:6px solid var(--red);border-radius:14px;padding:14px 16px;margin-bottom:14px}
+.arrive h3{margin:0 0 6px;font:400 22px "Do Hyeon"}
+.arrive ol{margin:0;padding-left:20px}
+.arrive li{margin:4px 0}
+.out{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+.out ul{margin:6px 0 0;padding-left:18px}
+.foot{font-size:13px;color:var(--mute);border-top:1px solid var(--line);padding-top:14px;margin-top:10px}
+.reset{font:600 13px "Noto Sans KR";background:transparent;color:var(--mute);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer;min-height:40px}
+</style>
+
+<style>:root{padding:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}</style>
+</head><body>
+<header class="hero pad">
+ <div class="in">
+  <div>
+   <h1>가시덤불 골짜기<br>호드 퀘스트 동선</h1>
+  </div>
+  <p class="lead">처음 도착했을 때부터 다 끝낼 때까지, 같은 곳에서 끝나는 퀘스트를 한 묶음으로 모았어요. 지도 번호를 누르면 그 묶음으로 가고, 끝낸 퀘스트는 체크해 두면 이 기기에 남아요.</p>
+  <div class="facts">
+   <div class="fact"><b>30레벨</b><span>처음 가기 좋은 때 (28부터 받을 수는 있음)</span></div>
+   <div class="fact"><b>30~45</b><span>이 지역 퀘스트 레벨</span></div>
+   <div class="fact"><b>47까지</b><span>정예·파티 퀘스트까지 하면</span></div>
+   <div class="fact"><b>3번 방문</b><span>레벨이 모자라면 나눠서</span></div>
+  </div>
+  <div class="trip">
+   <div class="leg l1"><b>1차 30→37</b>북쪽 정글</div>
+   <div class="leg l2"><b>2차 38→43</b>가운데와 투기장 길</div>
+   <div class="leg l3"><b>3차 42→47</b>동쪽 폐허와 남쪽 바다</div>
+  </div>
+ </div>
+</header>
+
+<div class="main pad">
+ <aside class="mapbox">
+  <div class="fig" id="fig"></div>
+  <p class="maphint">숫자 원 = 묶음. 괄호 숫자는 게임 지도 좌표(가로, 세로). 땅 모양은 대략이에요.</p>
+ </aside>
+ <section id="route"></section>
+</div>
+
+<div class="pad" style="max-width:1240px;margin:0 auto;padding-bottom:40px">
+ <div class="out">
+  <h2 style="font-size:24px">다른 지역으로 이어지는 퀘스트</h2>
+  <ul>
+   <li><b>트롤베인</b> (37, 님보야) → 아라시 고원 해머폴의 젠구</li>
+   <li><b>가라앉은 보물</b> (40, 함장 시혼) → 아라시 고원</li>
+   <li><b>준엄한 메시지</b> (42, 님보야) → 동부 내륙지</li>
+   <li><b>크레이블을 위한 소문 · 고블린 후원 3</b> → 버섯구름 봉우리 소금 평원</li>
+   <li><b>트란렉</b> (45, 크라젝) → 가젯잔</li>
+  </ul>
+  <p style="margin:10px 0 0">37 근처에서 남은 퀘스트가 주황·빨강이면, 트롤베인을 들고 아라시 고원에 잠깐 다녀와도 좋아요.</p>
+ </div>
+ <p class="foot"><a href="../index.html">← 호드 전령 첫 화면</a><br>자료: QuestieDB 와우 포에버 데이터(GPLv3)에서 레벨·좌표·주는 사람을 뽑아 정리. 좌표는 몹이 가장 많이 모인 곳이라 조금씩 다를 수 있고, 포에버에서 바뀐 퀘스트는 실제 게임이 맞아요. 퀘스트 이름을 누르면 와우헤드 페이지로 가요.
+ <br><button class="reset" id="reset" type="button">체크 모두 지우기</button></p>
+</div>
+
+<script>
+{
+const B=[
+ {n:1,v:1,c:'#2e7a44',t:'네싱워리 캠프 둘레',lv:'30~34',at:[35,11],sub:'네싱워리 원정대 (35, 11) 주변',
+  tip:'<b>순서:</b> 1단계 호랑이·퓨마, 강가 악어, 수정 조각을 캠프 근처에서 끝내고, 2단계 호랑이·퓨마와 랩터 1단계는 서쪽(26~30, 12~16)에서 한 번에. 바로 옆이 묶음 2예요.',
+  q:[[583,'정글 탐험',30,'바닐 스톤팟 → 헤멧 네싱워리. 캠프 안에서 말만 걸면 끝'],
+     [185,'호랑이 사냥법 익히기 1',31,'새끼 가시덤불 호랑이 10 · 캠프 앞',[35,12]],
+     [190,'퓨마 사냥법 익히기 1',31,'새끼 퓨마 10 · 캠프 동쪽',[40,11]],
+     [575,'민물 악어 가죽',31,'민물악어 가죽 2 · 캠프 옆 강',[37,10],'bb'],
+     [201,'야영지 조사',32,'캠프에 도착하면 끝, 반납은 무법항 크라젝',null,'bb'],
+     [605,'노래하는 수정 조각',35,'바실리스크 10조각 · 캠프 북쪽, 북동쪽',[35,7],'bb'],
+     [186,'호랑이 사냥법 익히기 2',33,'가시덤불 호랑이 10 · 서쪽 또는 동쪽(46, 14)',[30,12]],
+     [191,'퓨마 사냥법 익히기 2',33,'퓨마 10 · 서쪽',[29,13]],
+     [194,'랩터 사냥법 익히기 1',34,'가시덤불랩터 10 · 서쪽 끝',[26,16]]]},
+ {n:2,v:1,c:'#3d6e8f',t:'북서쪽 붉은머리부족 폐허',lv:'33~37',at:[24,11],sub:'트롤 폐허 (22~27, 8~13), 작은 무리 (31, 18)',
+  tip:'<b>한 번에:</b> 어금니·귀·목걸이는 같은 트롤에서 나와요. 셋 다 들고 가세요. 어금니를 그롬골에 내면 인간사냥꾼이 열리니 한 번 더 들어갑니다. 소설 쪽지(푸른 언덕)도 여기서 많이 나와요.',
+  q:[[581,'예니쿠 수색',34,'님보야(그롬골) · 붉은머리부족의 어금니 9',[24,11]],
+     [189,'붉은머리부족의 귀',35,'케복(무법항) · 귀 15',[24,11],'bb'],
+     [596,'피묻은 뼈목걸이',37,'킨윌레이(그롬골) · 25개, 잘 안 나와서 천천히',[24,11]],
+     [582,'인간사냥꾼',37,'예니쿠 수색 다음 · 붉은머리부족 인간사냥꾼의 쭈그러든 해골 20',[23,10]],
+     [338,'가시덤불 골짜기의 푸른 언덕',40,'트롤이 떨어뜨리는 쪽지로 1~4장 완성 → 바닐 스톤팟. 경매장에서 사도 돼요',null,'later']]},
+ {n:3,v:1,c:'#7a5a1e',t:'그롬골 북동쪽 강과 호수',lv:'35~38',at:[38,22],sub:'그롬골 (32, 28)에서 북동쪽',
+  tip:'<b>핵심 묶음:</b> 랩터 2단계(10마리)와 그롬골 방어(15마리)는 같은 채찍꼬리랩터라 25마리를 한 자리에서. 호수 둘레의 악어·투자개발회사·코즐의 사물함도 한 바퀴에 묶여요.',
+  q:[[195,'랩터 사냥법 익히기 2',36,'채찍꼬리랩터 10',[36,23]],
+     [568,'그롬골 방어 1',36,'사령관 아그로고쉬 · 채찍꼬리랩터 15 (같은 랩터)',[36,23]],
+     [577,'무쇠턱 악어 가죽',36,'민물 악어 가죽 다음 · 5개 · 호수',[41,20],'bb'],
+     [213,'적대적 탈취',36,'케복 · 투자개발회사 지질학자의 연마된 수정 8',[45,20],'bb'],
+     [1182,'고블린 후원',37,'부두주임 로즈길 → 남작 레빌가즈 · 코즐의 사물함에서 설계도',[43,20],'bb'],
+     [187,'호랑이 사냥법 익히기 3',35,'덩치큰 가시덤불 호랑이 10',[33,19]],
+     [188,'호랑이 사냥법 익히기 4',37,'신달을 잡아 앞발',[32,17]],
+     [569,'그롬골 방어 2',37,'모쉬오그일족 투사 10, 의술사 5',[37,31]],
+     [629,'썩은내 산호초',37,'킨윌레이 · 바닷속 방랑자 그리렉의 서판 조각. 숨 조심',[25,23]],
+     [628,'덩치큰 바다악어 가죽',38,'무쇠턱 악어 다음 · 정예 바다악어',[27,21],'party']]},
+ {n:4,v:2,c:'#a06a10',t:'정글 한가운데 큰 고양이',lv:'38~43',at:[41,34],sub:'그림자퓨마 무리 (39, 37)와 (48, 24)',
+  tip:'<b>한 번에:</b> 퓨마 3단계와 모크타르딘의 마법 1이 같은 그림자퓨마·암호랑이라 같이 들고 가세요. 바그테라·뱅갈라시는 정예라 친구와.',
+  q:[[192,'퓨마 사냥법 익히기 3',38,'그림자퓨마 10',[39,37]],
+     [570,'모크타르딘의 마법 1',38,'예언자 모크타르딘(그롬골) · 그림자퓨마 발톱 8 + 암호랑이 송곳니 1',[39,37]],
+     [193,'퓨마 사냥법 익히기 4',40,'정예 바그테라의 송곳니',[50,24],'party'],
+     [208,'대단한 사냥꾼',43,'호랑이·퓨마·랩터 4단계 뒤 · 정예 야수왕 뱅갈라시',[38,36],'party']]},
+ {n:5,v:2,c:'#8a3f8f',t:'구루바시 투기장 가는 길',lv:'40~44',at:[31,46],sub:'투기장 (30, 47) 둘레',
+  tip:'<b>한 번에:</b> 랩터 3단계와 모크타르딘의 마법 2는 같은 줄무늬정글랩터예요. 투기장 상자 시간(3시간마다)에는 사람이 몰리니 피해 가요.',
+  q:[[196,'랩터 사냥법 익히기 3',41,'줄무늬정글랩터 10',[28,46]],
+     [572,'모크타르딘의 마법 2',41,'줄무늬정글랩터 깃털 10 (같은 랩터)',[28,46]],
+     [197,'랩터 사냥법 익히기 4',43,'정예 테디스의 발톱',[30,44],'party'],
+     [600,'투자개발회사 채광',41,'수정 조각 다음 · 투자개발회사 갱부의 노래하는 파란 수정 10',[42,44],'bb']]},
+ {n:6,v:2,c:'#2f6f6a',t:'안개계곡 고릴라와 잔질',lv:'41~45',at:[35,61],sub:'안개계곡 (33, 65), 잔질 무리 (38, 56)',
+  tip:'<b>제일 좋은 묶음:</b> 덩치큰 안개계곡고릴라 하나로 세 퀘스트(내장, 힘줄, 송곳니)가 같이 차요. 운바그와(35, 60)가 바로 옆이에요.',
+  q:[[606,'겁쟁이',41,'"바다늑대" 맥킨리(무법항) · 고릴라 내장 5 → 겁쟁이 필립',[33,65],'bb'],
+     [571,'모크타르딘의 마법 3',41,'덩치큰 고릴라의 힘줄 1 (같은 고릴라)',[33,65]],
+     [349,'가시덤불 골짜기의 열병',45,'의술사 운바그와 · 고릴라 송곳니. 끝에 모크를 불러 잡음',[35,60],'party'],
+     [621,'잔질의 비법',44,'크랭크 피즐버브 · 잔질 트롤·나가의 혼합물 12',[38,56],'bb'],
+     [609,'빚 돌려받기',44,'겁쟁이 다음 · 마우리(35, 51), 존존(35, 52), 처키(40, 58)',[35,52],'bb']]},
+ {n:7,v:3,c:'#b3261e',t:'동쪽 백골가루부족 폐허와 오우거 언덕',lv:'41~47',at:[47,38],sub:'발리아마 (46, 32), 지아타자이 (42, 36), 줄맘웨 (48, 40), 모쉬오그 (50, 29)',
+  tip:'<b>예니쿠 이야기 마무리:</b> 먼저 북서 폐허에서 간줄라·네즐뤼크 머리카락(이제 쉬움)을 구해 그롬골 가마솥에 넣고, 동쪽 폐허 세 곳을 돌며 해골·어금니·목걸이를 한꺼번에. 오우거 언덕의 마이조스와 마우리의 열쇠는 친구와.',
+  q:[[584,'붉은머리부족의 머리카락',41,'인간사냥꾼 다음 · 북서 폐허의 간줄라(23, 8), 네즐뤼크(24, 10)',[23,8]],
+     [209,'백골가루부족 어금니',42,'케복 · 18개',[46,39],'bb'],
+     [598,'부서진 뼈목걸이',42,'피묻은 뼈목걸이 다음 · 25개',[46,39]],
+     [585,'네즐뤼크와의 대화',40,'가마솥 · 폐허 세 곳의 전리품 해골',[46,32]],
+     [586,'간줄라와의 대화',46,'백골가루부족 사냥꾼 8, 인간사냥꾼 6, 광전사 4 + 학살자 아나텍',[47,44]],
+     [589,'고동치는 푸른 수정',45,'무쇠턱 바실리스크 · 3개',[43,48]],
+     [613,'마우리의 의족 열기',44,'빚 돌려받기 다음 · 정예 모쉬오그의 마우리의 열쇠',[50,29],'party'],
+     [591,'마음의 눈',46,'정예 마이조스 · 끝나면 예니쿠 구출로 이어짐',[53,28],'party']]},
+ {n:8,v:3,c:'#1f6fa8',t:'남서 바닷가 나가와 붉은해적단',lv:'42~47',at:[28,70],sub:'나가 (26, 62), 해적 캠프 (29, 70)와 남쪽 끝 (30, 87)',
+  tip:'<b>한 번에:</b> 아키리스 갈대와 모크타르딘의 마법 4는 같은 나가 탐험가예요. 해적은 코담배·디지의 눈·칼잡이를 함께 들고 해안을 따라 남쪽으로 내려가요.',
+  q:[[617,'아키리스 묶음',43,'선원 블로즈(무법항) · 나가 탐험가의 갈대 10',[26,62],'bb'],
+     [573,'모크타르딘의 마법 4',44,'나가 탐험가 10 + 신성한 샘물',[29,62]],
+     [599,'붉은해적단 1~3',41,'일등항해사 크래즈 · 무법항 북쪽 작은 만의 통신문 → 함장 시혼',[27,73],'bb'],
+     [587,'코담배를 찾아서',41,'디그 · 해적에게서 15개',[29,70],'bb'],
+     [576,'잃어버린 눈',42,'애꾸눈 디지 · 해적에게서 디지의 눈',[30,86],'bb'],
+     [604,'붉은해적단 4',43,'칼잡이 10 + 해도(28, 82), 명령서(27, 83)',[29,83],'bb'],
+     [608,'붉은해적단 5',45,'선장 셋 암살 (33, 88), (29, 88), (31, 91)',[31,89],'party'],
+     [8551,'선장의 상자',47,'정예 고를라쉬의 스모츠의 상자',[37,70],'party']]}
+];
+const EXTRA=[[594,'쪽지가 든 병',45,'바닷가의 쪽지 → 공주 푸바(39, 81) → 정예 밀림의왕 무클라(41, 84)','party'],
+ [624,'코르텔로의 수수께끼',43,'두루마리를 따라 여러 지역을 도는 보물찾기, 마지막은 51레벨',null],
+ [348,'가시덤불 골짜기의 열병',45,'핀 피즈라켓(무법항)에서 시작 · 운바그와 묶음 6과 이어짐','party'],
+ [7810,'구루바시 투기장 상자',55,'세 시간마다 열리는 상자. 상대 진영과 싸움이 나는 곳','party']];
+const HUB=[['그롬골 주둔지',32,28,'#b3261e'],['네싱워리 원정대',36,10,'#c98a12'],['무법항',27,77,'#c98a12'],['투기장',27,49,'#777',1],['줄구룹',52,17,'#777']];
+const KEY='stv-horde-v1';
+let done={};try{done=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(done))}catch(e){}};
+const TAG={party:'<span class="tag t-party">파티</span>',bb:'<span class="tag t-bb">무법항에서 받음</span>',later:'<span class="tag t-later">틈틈이</span>'};
+const wh=id=>'https://www.wowhead.com/forever/ko/quest='+id;
+const qli=(q)=>{const [id,nm,lv,d,co,tg]=q;return `<li data-id="${id}" class="${done[id]?'done':''}"><input type="checkbox" id="q${id}" ${done[id]?'checked':''} aria-label="${nm} 완료"><span class="lv">${lv}</span><div><div class="nm"><a href="${wh(id)}" target="_blank" rel="noopener">${nm}</a>${tg?TAG[tg]:''}</div><div class="d">${d}${co?` <span class="co">(${co[0]}, ${co[1]})</span>`:''}</div></div></li>`};
+const card=b=>`<article class="card" id="b${b.n}"><div class="ch"><span class="num" style="background:${b.c}">${b.n}</span><div><h3>${b.t}</h3><div class="sub">${b.lv}레벨 · ${b.sub}</div></div><span class="cnt" id="c${b.n}"></span></div><p class="tip">${b.tip}</p><ul class="q">${b.q.map(qli).join('')}</ul></article>`;
+const VIS={1:['1차 방문','30→37','북쪽 정글. 그롬골과 네싱워리 사이를 오가요.'],2:['2차 방문','38→43','정글 가운데로 내려가 투기장 길과 안개계곡까지.'],3:['3차 방문','42→47','동쪽 트롤 폐허와 남쪽 바닷가. 정예는 친구와 함께.']};
+const arrive=`<div class="arrive"><h3>0. 처음 도착하면 (30레벨)</h3><ol>
+<li>오그리마나 언더시티에서 비행선을 타고 <b>그롬골 주둔지</b>(32, 28)로. 비행 조련사와 꼭 대화.</li>
+<li>큰길만 따라 남쪽 <b>무법항</b>(27, 77)까지 달려 비행 경로를 열어요. 투기장 근처는 40레벨 몹이 있으니 길에서 벗어나지 않기. 라쳇에서 배를 타고 가도 돼요.</li>
+<li>무법항에서 <span class="tag t-bb">무법항에서 받음</span> 표시 퀘스트를 받아요: 민물 악어 가죽, 야영지 조사, 붉은머리부족의 귀, 적대적 탈취, 노래하는 수정 조각, 고블린 후원.</li>
+<li>그롬골로 날아와 님보야의 <b>예니쿠 수색</b>, 킨윌레이의 <b>피묻은 뼈목걸이</b>를 받고 북쪽 네싱워리 캠프로.</li></ol></div>`;
+let html='';
+[1,2,3].forEach(v=>{const V=VIS[v];html+=`<div class="visit"><h2>${V[0]}<small>${V[1]}레벨</small></h2><p class="vnote">${V[2]}</p>${v===1?arrive:''}${B.filter(b=>b.v===v).map(card).join('')}</div>`});
+html+=`<div class="visit"><h2>더 놀 거리<small>정예·파티·보물찾기</small></h2><article class="card"><ul class="q">${EXTRA.map(e=>qli([e[0],e[1],e[2],e[3],null,e[4]])).join('')}</ul></article></div>`;
+const route=document.getElementById('route');route.innerHTML=html;
+const count=()=>B.forEach(b=>{const n=b.q.filter(q=>done[q[0]]).length;document.getElementById('c'+b.n).textContent=n+' / '+b.q.length});
+count();
+route.addEventListener('change',e=>{const li=e.target.closest('li');if(!li)return;const id=li.dataset.id;if(e.target.checked)done[id]=1;else delete done[id];li.classList.toggle('done',e.target.checked);save();count()});
+document.getElementById('reset').addEventListener('click',()=>{done={};save();route.querySelectorAll('input').forEach(i=>i.checked=false);route.querySelectorAll('li.done').forEach(l=>l.classList.remove('done'));count()});
+/* map */
+const fig=document.getElementById('fig');
+const LAND='M18,14 L20,4 L40,3 L57,2 L60,20 L57,40 L51,52 L45,62 L41,72 L37,80 L37,90 L32,96 L26,91 L24,82 L27,76 L25,72 L22,64 L22,54 L24,45 L22,36 L25,29 L27,23 L22,18 Z';
+const ROAD='M37,3 L36,10 L35,18 L34,26 L36,33 L34,40 L32,46 L33,54 L35,60 L33,68 L29,74 L28,77';
+const spots=B.map(b=>`<g class="spot" data-n="${b.n}" tabindex="0" role="button" aria-label="묶음 ${b.n} ${b.t}"><circle class="r" cx="${b.at[0]}" cy="${b.at[1]}" r="3.6" fill="${b.c}"/><text x="${b.at[0]}" y="${b.at[1]+1.3}" text-anchor="middle" font-size="3.6" fill="#fff" style="stroke:none;font-family:'Do Hyeon'">${b.n}</text></g>`).join('');
+const hubs=HUB.map(h=>`<g><rect x="${h[1]-1}" y="${h[2]-1}" width="2" height="2" fill="${h[3]}" transform="rotate(45 ${h[1]} ${h[2]})"/><text x="${h[4]?h[1]-2.2:h[1]+2.2}" text-anchor="${h[4]?'end':'start'}" y="${h[2]+1}" font-size="2.4" fill="var(--ink)" style="stroke-width:.8px">${h[0]}</text></g>`).join('');
+let trees='';let s=7;const rnd=()=>(s=s*16807%2147483647)/2147483647;
+for(let i=0;i<140;i++){const x=20+rnd()*38,y=4+rnd()*88;trees+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${(0.6+rnd()*1.1).toFixed(2)}" fill="var(--land2)" opacity=".7"/>`}
+fig.innerHTML=`<svg viewBox="14 0 50 100" preserveAspectRatio="xMidYMid meet" aria-label="가시덤불 골짜기 묶음 지도"><defs><clipPath id="lc"><path d="${LAND}"/></clipPath><linearGradient id="sg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sea)"/><stop offset="1" stop-color="var(--sea2)"/></linearGradient></defs><rect x="0" y="0" width="80" height="100" fill="url(#sg)"/><path d="${LAND}" fill="var(--land)" stroke="var(--sand)" stroke-width=".8"/><g clip-path="url(#lc)">${trees}</g><ellipse cx="41.5" cy="83.5" rx="2.6" ry="2.2" fill="var(--land)" stroke="var(--sand)" stroke-width=".6"/><path d="${ROAD}" fill="none" stroke="var(--sand)" stroke-width=".7" stroke-dasharray="1.4 1"/><text x="15.5" y="50" font-size="2.6" fill="var(--ink)" opacity=".8" style="stroke-width:.8px">바다</text><text x="39" y="89.6" font-size="2.2" fill="var(--ink)" style="stroke-width:.8px">남쪽 작은 섬</text>${hubs}${spots}</svg>`;
+const go=n=>{document.querySelectorAll('.card.on,.spot.on').forEach(x=>x.classList.remove('on'));const c=document.getElementById('b'+n);c.classList.add('on');fig.querySelector(`.spot[data-n="${n}"]`).classList.add('on');c.scrollIntoView({behavior:'smooth',block:'start'})};
+fig.addEventListener('click',e=>{const g=e.target.closest('.spot');if(g)go(g.dataset.n)});
+fig.addEventListener('keydown',e=>{const g=e.target.closest('.spot');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();go(g.dataset.n)}});
+}
+</script>
+
+</body></html>
