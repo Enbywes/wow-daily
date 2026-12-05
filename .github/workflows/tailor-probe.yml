@@ -1,0 +1,16 @@
+name: tailor-probe
+on:
+  push:
+    branches: [claude/tailor-probe-1796452771]
+jobs:
+  p:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pillow && python3 tools/tailor_probe.py "꿈매듭,그림자매듭,검은 마법매듭" "254044,254056,10320,10463,254068,254088,14470"
+        env:
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
