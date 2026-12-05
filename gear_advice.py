@@ -28,63 +28,158 @@ NS = "static-forever-kr"
 # 키: 아이템 능력치 이름. "dps" = 근접 무기 초당 공격력, "rdps" = 원거리 무기(활·총·석궁·마법봉) 초당 공격력.
 # hit/crit/spell_hit/spell_crit 는 1%당 값.
 # 특성(가장 많이 찍은 계열)별 능력치 가중치. 주 능력치 = 1 로 맞춤.
-# 단위: 일반 능력치 1점당. hit·crit·spell_hit·spell_crit·haste·block·dodge·parry 는 1%당.
-# 기준: WoWSims(classic·sod) 기본 EP 값을 주 능력치 1로 나눠 맞추고, 렙업 중이라 체력을 조금 더 쳐 줌.
-#       Pawn_Sniper(클래식 Pawn 값), Wowhead·Method·Icy Veins 포에버 우선순위와 비교함 (docs/stat_weights.md).
-_LOCK = {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "INTELLECT": 0.25, "STAMINA": 0.3, "SPIRIT": 0.1,
-         "MANA_REGENERATION": 0.3, "spell_hit": 12, "spell_crit": 6, "spell_haste": 7, "rdps": 0.4}
-_HUNT = {"AGILITY": 1.0, "RANGED_ATTACK_POWER": 0.5, "ATTACK_POWER": 0.5, "STRENGTH": 0.1, "STAMINA": 0.3,
-         "INTELLECT": 0.15, "SPIRIT": 0.05, "armor": 0.005, "rdps": 2.6, "dps": 0.2, "hit": 15, "crit": 10, "haste": 6}
+# 출처 1순위: WoWSims 포에버(github.com/wowsims/forever, MIT) 기본 EP 값을 주 능력치 1로 나눈 값.
+#   포에버 장비의 등급 능력치(HIT_RATING 등)는 1점당. 옛 장비의 "착용 효과: … 1%" 는 hit·crit 등 1%당 키로 따로 계산.
+# 포에버 시뮬레이터에 기본값이 없는 특성(마법사·흑마법사·회복 드루이드·신성/보호 성기사·복원 주술사)은
+#   WoWSims classic·sod 값으로 맞춤. 렙업 중이라 체력은 조금 더 쳐 줌. 비교: docs/stat_weights.md
+_PCT_CASTER = {"spell_hit": 12, "spell_crit": 7, "spell_haste": 7}
+_PCT_MELEE = {"hit": 11, "crit": 10, "haste": 6}
 WEIGHTS = {
-    # 고통: 암흑 주문(부패·고통의 저주·흡수)만 씀 → 암흑 1.0, 화염 0. 지속 피해는 치명타가 안 터져 치명타는 낮게.
-    # 정신력은 생명력 전환이 있어 거의 안 쳐 줌(Icy Veins). 렙업 중 생존을 위해 체력 0.3.
-    "WARLOCK_affliction": {**_LOCK, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
-    "WARLOCK_demonology": {**_LOCK, "STAMINA": 0.4, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
-    # 파괴: 암흑 화살·불태우기를 같이 씀 → 화염 1.0, 암흑 0.9(WoWSims 0.9). 치명타가 더 중요(8).
-    "WARLOCK_destruction": {**_LOCK, "BONUS_STAT_FIRE_DAMAGE_DONE": 1.0, "BONUS_STAT_SHADOW_DAMAGE_DONE": 0.9, "spell_crit": 8},
-    # 야성 표범: WoWSims 힘 2.4 ≈ 민첩 2.43 → 둘 다 1.0, 전투력 0.42, 적중 11, 치명타 12(1%당).
-    # 변신 중에는 무기 공격력·주문력이 안 쓰여서 0. 렙업 중 곰도 쓰니 체력·방어도 조금.
-    "DRUID_feral": {"STRENGTH": 1.0, "AGILITY": 1.0, "ATTACK_POWER": 0.42, "STAMINA": 0.3, "INTELLECT": 0.2,
-                    "SPIRIT": 0.1, "MANA_REGENERATION": 0.3, "armor": 0.02, "hit": 11, "crit": 12, "haste": 6,
-                    "dodge": 3},
-    "DRUID_balance": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.8,
-                      "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.6, "INTELLECT": 0.4, "STAMINA": 0.3, "SPIRIT": 0.2,
-                      "MANA_REGENERATION": 0.6, "spell_crit": 8, "spell_hit": 12, "spell_haste": 7},
-    "DRUID_restoration": {"SPELL_HEALING_DONE": 1.0, "SPELL_POWER": 1.0, "INTELLECT": 0.6, "SPIRIT": 0.5,
-                          "MANA_REGENERATION": 1.5, "STAMINA": 0.25, "spell_crit": 6, "spell_haste": 6},
-    # 사냥꾼: WoWSims(sod) 민첩 1.0 기준, 원거리 무기 초당 공격력 2.61, 적중 15, 치명타 10.2(1%당).
-    # 포에버는 펫이 치명타를 물려받아 치명타를 높게 봄(Wowhead·Method). 지능은 마나·정밀 조준 때문에 조금.
-    "HUNTER_beast-mastery": {**_HUNT, "crit": 12},
-    "HUNTER_marksmanship": {**_HUNT, "INTELLECT": 0.25, "crit": 11},
-    "HUNTER_survival": {**_HUNT, "AGILITY": 1.0, "STAMINA": 0.4, "crit": 10},
-    # 방어 전사: WoWSims 방어 탱커 값을 체력 1로 나눔 → 방어 숙련 1.4, 민첩 1.2, 힘 0.67, 방패 피해 방어량 0.6,
-    # 방패 막기·회피·무기 막기 1%당 0.6~1.1, 방어도 0.075, 주무기 초당 공격력 5(위협 수준). 적중·치명타는 낮게.
-    "WARRIOR_protection": {"STAMINA": 1.0, "DEFENSE_SKILL_RATING": 1.4, "AGILITY": 1.2, "STRENGTH": 0.67,
-                           "block_value": 0.6, "block": 0.6, "dodge": 1.1, "parry": 1.1, "armor": 0.075,
-                           "ATTACK_POWER": 0.14, "dps": 5.0, "rdps": 0.1, "hit": 0.6, "crit": 0.4},
-    # 무기·분노: WoWSims 힘 2.51, 민첩 1.86, 적중 28.7, 치명타 25.1(전투력 1 기준) → 힘 1로 나눔.
-    "WARRIOR_arms": {"STRENGTH": 1.0, "AGILITY": 0.74, "STAMINA": 0.2, "ATTACK_POWER": 0.4, "armor": 0.005,
-                     "dps": 4.7, "rdps": 0.1, "hit": 11, "crit": 10, "haste": 6},
-    "WARRIOR_fury": {"STRENGTH": 1.0, "AGILITY": 0.74, "STAMINA": 0.2, "ATTACK_POWER": 0.4, "armor": 0.005,
-                     "dps": 4.0, "rdps": 0.1, "hit": 11.5, "crit": 10, "haste": 6},
+    # --- 흑마법사 (포에버 시뮬레이터 기본값 없음 → classic: 주문력 1, 암흑 0.9, 화염 0.1, 지능 0.23, 정신력 0) ---
+    # 고통: 암흑만 씀 → 화염 0. 지속 피해는 치명타가 약해 치명타 낮게.
+    "WARLOCK_affliction": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1,
+                           "BONUS_STAT_FIRE_DAMAGE_DONE": 0, "INTELLECT": 0.25, "STAMINA": 0.3, "SPIRIT": 0.1,
+                           "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.6, "HASTE_RATING": 0.9,
+                           "SPELL_PENETRATION": 1.0, "rdps": 0.4, **_PCT_CASTER, "spell_crit": 6},
+    "WARLOCK_demonology": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1,
+                           "BONUS_STAT_FIRE_DAMAGE_DONE": 0.2, "INTELLECT": 0.25, "STAMINA": 0.4, "SPIRIT": 0.1,
+                           "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.8, "HASTE_RATING": 0.9,
+                           "SPELL_PENETRATION": 1.0, "rdps": 0.4, **_PCT_CASTER},
+    "WARLOCK_destruction": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_FIRE_DAMAGE_DONE": 1,
+                            "BONUS_STAT_SHADOW_DAMAGE_DONE": 0.9, "INTELLECT": 0.25, "STAMINA": 0.3, "SPIRIT": 0.1,
+                            "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.9, "HASTE_RATING": 0.9,
+                            "SPELL_PENETRATION": 1.0, "rdps": 0.4, **_PCT_CASTER, "spell_crit": 8},
+    # --- 드루이드 ---
+    # 표범(포에버 CatEp, 민첩 1로 나눔): 힘 0.88, 전투력 0.36, 적중 0.85, 치명타 0.78, 숙련 0.81, 가속 0.31 (1점당)
+    "DRUID_feral": {"AGILITY": 1, "STRENGTH": 0.88, "ATTACK_POWER": 0.36, "HIT_RATING": 0.85, "CRIT_RATING": 0.78,
+                    "EXPERTISE_RATING": 0.81, "HASTE_RATING": 0.31, "ARMOR_PENETRATION_RATING": 0.12,
+                    "INTELLECT": 0.08, "SPIRIT": 0.03, "MANA_REGENERATION": 0.1, "STAMINA": 0.3, "armor": 0.02,
+                    **_PCT_MELEE, "crit": 12},
+    # 곰(포에버 BearEp, 체력 1로 나눔) — 특성 이름은 같은 '야성'이라 곰 전용 캐릭터가 생기면 쓸 수 있게 둠
+    "DRUID_bear": {"STAMINA": 1, "STRENGTH": 0.41, "AGILITY": 0.34, "ATTACK_POWER": 0.19, "HIT_RATING": 0.75,
+                   "CRIT_RATING": 0.32, "HASTE_RATING": 0.28, "EXPERTISE_RATING": 1.46, "DEFENSE_SKILL_RATING": 0.44,
+                   "armor": 0.2, "dodge": 1.0, **_PCT_MELEE},
+    # 조화(포에버): 주문 공격력 1, 비전 0.62, 자연 0.38, 지능 0.23, 적중 1.15, 치명타 0.72, 가속 1.0
+    "DRUID_balance": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.62,
+                      "BONUS_STAT_NATURE_DAMAGE_DONE": 0.38, "INTELLECT": 0.23, "SPIRIT": 0.02,
+                      "MANA_REGENERATION": 0.08, "HIT_RATING": 1.15, "CRIT_RATING": 0.72, "HASTE_RATING": 1.0,
+                      "STAMINA": 0.3, **_PCT_CASTER},
+    # 회복(포에버 기본값 없음 → 신성 사제 값과 비슷하게)
+    "DRUID_restoration": {"SPELL_HEALING_DONE": 1, "SPELL_POWER": 1, "INTELLECT": 0.35, "SPIRIT": 0.35,
+                          "MANA_REGENERATION": 0.6, "CRIT_RATING": 0.35, "HASTE_RATING": 0.5, "STAMINA": 0.25,
+                          "spell_crit": 5, "spell_haste": 6},
+    # --- 사냥꾼 (포에버, 민첩 1 기준) ---
+    # 야수·사격: 원거리 'Turret' 값 — 지능 0.81(마나·정밀 조준), 원거리 무기 3.29, 적중 1.32, 치명타 0.87, 가속 0.71
+    "HUNTER_beast-mastery": {"AGILITY": 1, "INTELLECT": 0.81, "SPIRIT": 0.21, "RANGED_ATTACK_POWER": 0.34,
+                             "ATTACK_POWER": 0.1, "ARMOR_PENETRATION_RATING": 0.12, "HIT_RATING": 1.32,
+                             "CRIT_RATING": 0.87, "HASTE_RATING": 0.71, "MANA_REGENERATION": 0.66, "STAMINA": 0.3,
+                             "rdps": 3.29, "armor": 0.005, **_PCT_MELEE, "hit": 15, "crit": 12},
+    "HUNTER_marksmanship": {"AGILITY": 1, "INTELLECT": 0.81, "SPIRIT": 0.21, "RANGED_ATTACK_POWER": 0.34,
+                            "ATTACK_POWER": 0.1, "ARMOR_PENETRATION_RATING": 0.12, "HIT_RATING": 1.32,
+                            "CRIT_RATING": 0.87, "HASTE_RATING": 0.71, "MANA_REGENERATION": 0.66, "STAMINA": 0.3,
+                            "rdps": 3.29, "armor": 0.005, **_PCT_MELEE, "hit": 15, "crit": 11},
+    # 생존: 근접도 섞는 'Weave' 값 — 힘 0.22, 지능 0.44, 근접 무기 2.93, 원거리 무기 1.63, 숙련 0.64
+    "HUNTER_survival": {"AGILITY": 1, "STRENGTH": 0.22, "INTELLECT": 0.44, "SPIRIT": 0.03, "ATTACK_POWER": 0.2,
+                        "RANGED_ATTACK_POWER": 0.19, "ARMOR_PENETRATION_RATING": 0.14, "HIT_RATING": 1.43,
+                        "CRIT_RATING": 0.83, "HASTE_RATING": 0.52, "EXPERTISE_RATING": 0.64, "MANA_REGENERATION": 0.1,
+                        "STAMINA": 0.35, "dps": 2.93, "rdps": 1.63, "armor": 0.005, **_PCT_MELEE, "hit": 15},
+    # --- 전사 (포에버, 힘 1 / 방어는 체력 1 기준) ---
+    "WARRIOR_arms": {"STRENGTH": 1, "AGILITY": 0.8, "ATTACK_POWER": 0.45, "ARMOR_PENETRATION_RATING": 0.21,
+                     "HIT_RATING": 2.29, "HASTE_RATING": 0.59, "CRIT_RATING": 1.05, "EXPERTISE_RATING": 0.71,
+                     "STAMINA": 0.2, "dps": 7.6, "armor": 0.005, **_PCT_MELEE},
+    "WARRIOR_fury": {"STRENGTH": 1, "AGILITY": 0.77, "ATTACK_POWER": 0.45, "ARMOR_PENETRATION_RATING": 0.18,
+                     "HIT_RATING": 0.77, "HASTE_RATING": 0.8, "CRIT_RATING": 1.03, "EXPERTISE_RATING": 1.07,
+                     "STAMINA": 0.2, "dps": 5.72, "armor": 0.005, **_PCT_MELEE},
+    # 방어(포에버 'Balanced'): 체력 1, 숙련 1.8, 방패 피해 방어량 0.7, 힘 0.55, 민첩 0.5, 방어 0.36, 치명타 0.37
+    "WARRIOR_protection": {"STAMINA": 1, "EXPERTISE_RATING": 1.8, "BLOCK_VALUE": 0.7, "block_value": 0.7,
+                           "STRENGTH": 0.55, "AGILITY": 0.5, "DEFENSE_SKILL_RATING": 0.36, "CRIT_RATING": 0.37,
+                           "ATTACK_POWER": 0.23, "HASTE_RATING": 0.23, "PARRY_RATING": 0.11, "DODGE_RATING": 0.1,
+                           "ARMOR_PENETRATION_RATING": 0.1, "HIT_RATING": 0.04, "HEALTH_REGEN": 0.06, "armor": 0.06,
+                           "dps": 1.2, "block": 0.6, "dodge": 1.1, "parry": 1.1, "hit": 0.6, "crit": 0.4},
+    # --- 성기사 ---
+    "PALADIN_holy": {"SPELL_HEALING_DONE": 1, "SPELL_POWER": 1, "INTELLECT": 0.6, "SPIRIT": 0.2,
+                     "MANA_REGENERATION": 0.8, "CRIT_RATING": 0.6, "HASTE_RATING": 0.4, "STAMINA": 0.25,
+                     "spell_crit": 8, "spell_haste": 6},
+    "PALADIN_protection": {"STAMINA": 1, "EXPERTISE_RATING": 1.5, "BLOCK_VALUE": 0.8, "block_value": 0.8,
+                           "STRENGTH": 0.5, "AGILITY": 0.5, "DEFENSE_SKILL_RATING": 0.4, "SPELL_POWER": 0.4,
+                           "SPELL_DAMAGE_DONE": 0.4, "CRIT_RATING": 0.3, "INTELLECT": 0.2, "PARRY_RATING": 0.12,
+                           "DODGE_RATING": 0.1, "armor": 0.06, "dps": 1.2, "block": 0.8, "dodge": 1.1, "parry": 1.1},
+    # 징벌(포에버, 힘 1로 나눔): 민첩 0.8, 지능 0.62, 주문 공격력 0.81, 신성 0.66, 숙련 2.27, 적중 3.2, 무기 5.9
+    "PALADIN_retribution": {"STRENGTH": 1, "AGILITY": 0.8, "INTELLECT": 0.62, "SPELL_DAMAGE_DONE": 0.81,
+                            "SPELL_POWER": 0.81, "BONUS_STAT_HOLY_DAMAGE_DONE": 0.66, "SPELL_PENETRATION": 0.28,
+                            "ATTACK_POWER": 0.42, "HIT_RATING": 3.2, "CRIT_RATING": 1.14, "HASTE_RATING": 1.47,
+                            "ARMOR_PENETRATION_RATING": 0.1, "EXPERTISE_RATING": 2.27, "STAMINA": 0.2, "dps": 5.9,
+                            "armor": 0.005, **_PCT_MELEE},
+    # --- 도적 (포에버, 민첩 1로 나눔) ---
+    "ROGUE_assassination": {"AGILITY": 1, "STRENGTH": 0.53, "ATTACK_POWER": 0.49, "CRIT_RATING": 0.98,
+                            "HASTE_RATING": 0.94, "HIT_RATING": 1.36, "EXPERTISE_RATING": 1.34,
+                            "ARMOR_PENETRATION_RATING": 0.19, "SPELL_PENETRATION": 0.32, "STAMINA": 0.3,
+                            "dps": 4.1, "armor": 0.005, **_PCT_MELEE, "crit": 12},
+    "ROGUE_combat": {"AGILITY": 1, "STRENGTH": 0.56, "ATTACK_POWER": 0.51, "CRIT_RATING": 0.87, "HASTE_RATING": 0.88,
+                     "HIT_RATING": 1.23, "EXPERTISE_RATING": 1.3, "ARMOR_PENETRATION_RATING": 0.21, "STAMINA": 0.3,
+                     "dps": 5.4, "armor": 0.005, **_PCT_MELEE},
+    "ROGUE_subtlety": {"AGILITY": 1, "STRENGTH": 0.57, "ATTACK_POWER": 0.52, "CRIT_RATING": 0.84, "HASTE_RATING": 0.74,
+                       "HIT_RATING": 1.1, "EXPERTISE_RATING": 1.25, "ARMOR_PENETRATION_RATING": 0.17, "STAMINA": 0.35,
+                       "dps": 5.4, "armor": 0.005, **_PCT_MELEE},
+    # --- 사제 (포에버) ---
+    # 암흑: 주문 공격력·암흑 1, 주문 관통 2.49(!), 적중 1.2, 치명타 0.99, 지능 0.26, 가속은 거의 0
+    "PRIEST_shadow": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1,
+                      "SPELL_PENETRATION": 2.49, "HIT_RATING": 1.2, "CRIT_RATING": 0.99, "INTELLECT": 0.26,
+                      "STAMINA": 0.3, "SPIRIT": 0.1, "MANA_REGENERATION": 0.1, **_PCT_CASTER},
+    "PRIEST_discipline": {"SPELL_HEALING_DONE": 1, "SPELL_POWER": 1, "CRIT_RATING": 0.7, "HASTE_RATING": 0.15,
+                          "INTELLECT": 0.2, "SPIRIT": 0.15, "MANA_REGENERATION": 0.4, "STAMINA": 0.25,
+                          "spell_crit": 8, "spell_haste": 3},
+    "PRIEST_holy": {"SPELL_HEALING_DONE": 1, "SPELL_POWER": 1, "CRIT_RATING": 0.3, "HASTE_RATING": 0.5,
+                    "INTELLECT": 0.35, "SPIRIT": 0.3, "MANA_REGENERATION": 0.6, "STAMINA": 0.25,
+                    "spell_crit": 4, "spell_haste": 6},
+    # --- 주술사 (포에버) ---
+    "SHAMAN_elemental": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.69,
+                         "BONUS_STAT_FIRE_DAMAGE_DONE": 0.31, "SPELL_PENETRATION": 1.81, "HIT_RATING": 1.18,
+                         "CRIT_RATING": 0.61, "HASTE_RATING": 1.23, "INTELLECT": 0.19, "SPIRIT": 0.02,
+                         "MANA_REGENERATION": 0.04, "STAMINA": 0.3, **_PCT_CASTER},
+    # 고양(힘 1로 나눔): 민첩 0.7, 지능 1.0(!), 적중 3.5, 숙련 2.28, 치명타 1.32, 주문 공격력 0.63, 무기 6.56
+    "SHAMAN_enhancement": {"STRENGTH": 1, "AGILITY": 0.7, "INTELLECT": 1.0, "SPIRIT": 0.13, "ATTACK_POWER": 0.45,
+                           "HIT_RATING": 3.5, "CRIT_RATING": 1.32, "HASTE_RATING": 1.15, "EXPERTISE_RATING": 2.28,
+                           "ARMOR_PENETRATION_RATING": 0.18, "SPELL_DAMAGE_DONE": 0.63, "SPELL_POWER": 0.63,
+                           "BONUS_STAT_FIRE_DAMAGE_DONE": 0.31, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.31,
+                           "SPELL_PENETRATION": 1.4, "STAMINA": 0.2, "dps": 6.56, "armor": 0.005, **_PCT_MELEE},
+    "SHAMAN_restoration": {"SPELL_HEALING_DONE": 1, "SPELL_POWER": 1, "INTELLECT": 0.4, "SPIRIT": 0.2,
+                           "MANA_REGENERATION": 1.0, "CRIT_RATING": 0.4, "HASTE_RATING": 0.5, "STAMINA": 0.25,
+                           "spell_crit": 5, "spell_haste": 6},
+    # --- 마법사 (포에버 기본값 없음 → 자기 계열만 1, 나머지 0) ---
+    "MAGE_arcane": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_ARCANE_DAMAGE_DONE": 1, "INTELLECT": 0.45,
+                    "SPIRIT": 0.25, "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.8, "HASTE_RATING": 1.0,
+                    "SPELL_PENETRATION": 1.0, "STAMINA": 0.3, "rdps": 0.4, **_PCT_CASTER},
+    "MAGE_fire": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_FIRE_DAMAGE_DONE": 1, "INTELLECT": 0.3,
+                  "SPIRIT": 0.1, "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 1.0, "HASTE_RATING": 0.9,
+                  "SPELL_PENETRATION": 1.0, "STAMINA": 0.3, "rdps": 0.4, **_PCT_CASTER, "spell_crit": 10},
+    "MAGE_frost": {"SPELL_POWER": 1, "SPELL_DAMAGE_DONE": 1, "BONUS_STAT_FROST_DAMAGE_DONE": 1, "INTELLECT": 0.3,
+                   "SPIRIT": 0.1, "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.7, "HASTE_RATING": 0.9,
+                   "SPELL_PENETRATION": 1.0, "STAMINA": 0.3, "rdps": 0.4, **_PCT_CASTER},
 }
 # 특성을 못 읽었을 때 직업 기본값
-WEIGHTS["WARLOCK"] = WEIGHTS["WARLOCK_affliction"]
-WEIGHTS["DRUID"] = WEIGHTS["DRUID_balance"]
-WEIGHTS["HUNTER"] = WEIGHTS["HUNTER_beast-mastery"]
-WEIGHTS["WARRIOR"] = WEIGHTS["WARRIOR_protection"]
+for _c, _k in {"WARLOCK": "WARLOCK_affliction", "DRUID": "DRUID_balance", "HUNTER": "HUNTER_beast-mastery",
+               "WARRIOR": "WARRIOR_protection", "MAGE": "MAGE_frost", "PRIEST": "PRIEST_holy",
+               "SHAMAN": "SHAMAN_elemental", "PALADIN": "PALADIN_retribution", "ROGUE": "ROGUE_combat"}.items():
+    WEIGHTS[_c] = WEIGHTS[_k]
+# 전문기술 탭은 친구들 직업 기준만 순위를 매긴다 (tools/build_crafting.py)
+WEIGHTS_CRAFT = {k: WEIGHTS[k] for k in ("WARLOCK", "DRUID_feral", "DRUID", "HUNTER")}
 
 # 직업별로 낄 수 있는 방어구(item_subclass id: 1 천, 2 가죽, 3 사슬, 4 판금, 6 방패)와 무기
-ARMOR = {"WARLOCK": {1}, "DRUID": {1, 2}, "HUNTER": {1, 2, 3}, "WARRIOR": {1, 2, 3, 4, 6}}
-ARMOR_AT_40 = {"HUNTER": 3, "WARRIOR": 4}  # 40레벨부터 배우는 갑옷
+ARMOR = {"WARLOCK": {1}, "MAGE": {1}, "PRIEST": {1}, "DRUID": {1, 2}, "ROGUE": {1, 2}, "HUNTER": {1, 2, 3}, "SHAMAN": {1, 2, 3, 6},
+         "WARRIOR": {1, 2, 3, 4, 6}, "PALADIN": {1, 2, 3, 4, 6}}
+ARMOR_AT_40 = {"HUNTER": 3, "SHAMAN": 3, "WARRIOR": 4, "PALADIN": 4}  # 40레벨부터 배우는 갑옷
 WEAPONS = {  # 0 한손도끼 1 양손도끼 2 활 3 총 4 한손둔기 5 양손둔기 6 장창 7 한손검 8 양손검 10 지팡이 13 장착무기 15 단검 16 투척 18 석궁 19 마법봉
     "WARLOCK": {7, 10, 15, 19}, "DRUID": {4, 5, 6, 10, 13, 15},
     "HUNTER": {0, 1, 2, 3, 6, 7, 8, 10, 13, 15, 18}, "WARRIOR": {0, 1, 2, 3, 4, 5, 6, 7, 8, 10, 13, 15, 16, 18},
+    "MAGE": {7, 10, 15, 19}, "PRIEST": {4, 10, 15, 19}, "SHAMAN": {0, 1, 4, 5, 10, 13, 15},
+    "PALADIN": {0, 1, 4, 5, 6, 7, 8}, "ROGUE": {2, 3, 4, 7, 13, 15, 16, 18},
 }
 # 한쪽 진영만 평판을 쌓을 수 있는 세력 (얼라이언스 / 호드)
 ALLIANCE_REP = {47, 54, 69, 72, 509, 730, 890, 930}
 HORDE_REP = {68, 76, 81, 510, 530, 729, 889, 911}
-CLASS_ID = {"WARRIOR": 1, "HUNTER": 3, "WARLOCK": 9, "DRUID": 11}
+CLASS_ID = {"WARRIOR": 1, "PALADIN": 2, "HUNTER": 3, "ROGUE": 4, "PRIEST": 5, "SHAMAN": 7, "MAGE": 8,
+            "WARLOCK": 9, "DRUID": 11}
 
 SLOT_OF = {"HEAD": "head", "NECK": "neck", "SHOULDER": "shoulder", "CLOAK": "back", "CHEST": "chest", "ROBE": "chest",
            "WRIST": "wrist", "HAND": "hand", "WAIST": "waist", "LEGS": "leg", "FEET": "foot", "FINGER": "finger",
@@ -126,11 +221,8 @@ def stats_of(it):
         if t:
             v = x.get("value", 0)
             s[t] = s.get(t, 0) + v
-            # 포에버 장비의 등급 능력치: 적중 / 치명타 및 극대화 (1 = 1%) / 추가 방어도
-            for k in {"HIT_RATING": ("hit", "spell_hit"), "CRIT_RATING": ("crit", "spell_crit"),
-                      "HASTE_RATING": ("haste", "spell_haste"), "EXTRA_ARMOR": ("armor",),
-                      "PARRY_RATING": ("parry",), "DODGE_RATING": ("dodge",), "BLOCK_RATING": ("block",),
-                      "BLOCK_VALUE": ("block_value",)}.get(t, ()):
+            # 포에버 등급 능력치(HIT_RATING 등)는 이름 그대로 1점당 가중치로 계산. 추가 방어도만 방어도에 더함.
+            for k in {"EXTRA_ARMOR": ("armor",)}.get(t, ()):
                 s[k] = s.get(k, 0) + v
     for sp in it.get("spells") or []:
         d = sp.get("description") or ""
