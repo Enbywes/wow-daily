@@ -69,12 +69,12 @@ WEIGHTS = {
                           "MANA_REGENERATION": 0.6, "CRIT_RATING": 0.35, "HASTE_RATING": 0.5, "STAMINA": 0.25,
                           "spell_crit": 5, "spell_haste": 6},
     # --- 사냥꾼 (포에버, 민첩 1 기준) ---
-    # 야수·사격: 원거리 'Turret' 값 — 지능 0.81(마나·정밀 조준), 원거리 무기 3.29, 적중 1.32, 치명타 0.87, 가속 0.71
-    "HUNTER_beast-mastery": {"AGILITY": 1, "INTELLECT": 0.81, "SPIRIT": 0.21, "RANGED_ATTACK_POWER": 0.34,
+    # 야수·사격: 원거리 "Turret" 값 — 지능은 0.81이지만 천 지능 장비가 위로 올라오지 않게 렙업용으로 0.5, 원거리 무기 3.29, 적중 1.32, 치명타 0.87, 가속 0.71
+    "HUNTER_beast-mastery": {"AGILITY": 1, "INTELLECT": 0.5, "SPIRIT": 0.21, "RANGED_ATTACK_POWER": 0.34,
                              "ATTACK_POWER": 0.1, "ARMOR_PENETRATION_RATING": 0.12, "HIT_RATING": 1.32,
                              "CRIT_RATING": 0.87, "HASTE_RATING": 0.71, "MANA_REGENERATION": 0.66, "STAMINA": 0.3,
                              "rdps": 3.29, "armor": 0.005, **_PCT_MELEE, "hit": 15, "crit": 12},
-    "HUNTER_marksmanship": {"AGILITY": 1, "INTELLECT": 0.81, "SPIRIT": 0.21, "RANGED_ATTACK_POWER": 0.34,
+    "HUNTER_marksmanship": {"AGILITY": 1, "INTELLECT": 0.5, "SPIRIT": 0.21, "RANGED_ATTACK_POWER": 0.34,
                             "ATTACK_POWER": 0.1, "ARMOR_PENETRATION_RATING": 0.12, "HIT_RATING": 1.32,
                             "CRIT_RATING": 0.87, "HASTE_RATING": 0.71, "MANA_REGENERATION": 0.66, "STAMINA": 0.3,
                             "rdps": 3.29, "armor": 0.005, **_PCT_MELEE, "hit": 15, "crit": 11},
@@ -157,6 +157,13 @@ WEIGHTS = {
                    "SPIRIT": 0.1, "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.7, "HASTE_RATING": 0.9,
                    "SPELL_PENETRATION": 1.0, "STAMINA": 0.3, "rdps": 0.4, **_PCT_CASTER},
 }
+# 같은 수치면 모든 계열 주문력이 한 계열 공격력보다 조금 낫다(다른 계열 주문에도 붙으니까, 명각 12-05).
+_SCHOOLS = ("SHADOW", "FIRE", "FROST", "ARCANE", "NATURE", "HOLY")
+for _w in WEIGHTS.values():
+    _top = max(_w.get(f"BONUS_STAT_{x}_DAMAGE_DONE", 0) for x in _SCHOOLS)
+    for _k in ("SPELL_POWER", "SPELL_DAMAGE_DONE"):
+        if _top and _w.get(_k, 0) and _w[_k] <= _top:
+            _w[_k] = round(_top + 0.05, 2)
 # 특성을 못 읽었을 때 직업 기본값
 for _c, _k in {"WARLOCK": "WARLOCK_affliction", "DRUID": "DRUID_balance", "HUNTER": "HUNTER_beast-mastery",
                "WARRIOR": "WARRIOR_protection", "MAGE": "MAGE_frost", "PRIEST": "PRIEST_holy",
