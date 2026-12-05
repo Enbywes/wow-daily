@@ -510,6 +510,19 @@ def run(api=None):
             print(f"{slug}: {e}", file=sys.stderr)
     if not chars:
         return []
+    # 전투정보실 장비 자료에는 '착용 효과'(예: 주문력 +13)가 빠져 있어서, 블리자드 아이템 정보에서 채운다
+    worn_ids = sorted({g["id"] for c in chars for g in c["gear"].values() if isinstance(g, dict) and g.get("id")})
+    with ThreadPoolExecutor(8) as ex:
+        worn_info = dict(zip(worn_ids, ex.map(api.item, worn_ids)))
+    for c in chars:
+        for g in c["gear"].values():
+            if not isinstance(g, dict):
+                continue
+            pi = (worn_info.get(g.get("id")) or {}).get("preview_item") or {}
+            if not g.get("spells") and pi.get("spells"):
+                g["spells"] = pi["spells"]
+            if not g.get("stats") and pi.get("stats"):
+                g["stats"] = pi["stats"]
     lvl_min = max(1, min(c["level"] for c in chars) - 8)
     lvl_max = max(c["level"] for c in chars)
     pool = {}
