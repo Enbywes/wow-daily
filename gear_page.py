@@ -96,6 +96,11 @@ DOLL_CSS = """
 .slot.empty{opacity:.35}
 .slot.on{outline:3px solid var(--gold);outline-offset:1px}
 .slot .up{position:absolute;right:-6px;top:-6px;background:var(--up);color:#000;font-size:11px;font-weight:bold;border-radius:999px;padding:1px 5px}
+.slot .up.urg{background:#ff3b30;color:#fff;font-size:13px;padding:1px 7px;animation:pulse 1.2s ease-in-out infinite}
+.slot:has(.urg){box-shadow:0 0 0 2px #ff3b30,0 0 12px #ff3b30aa}
+@keyframes pulse{50%{transform:scale(1.25)}}
+@media (prefers-reduced-motion:reduce){.slot .up.urg{animation:none}}
+.urgbar{background:#3a1010;border:1px solid #ff3b30;color:#ffb3ad;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-weight:bold}
 .bottom{display:flex;gap:10px;justify-content:center;margin-top:10px}
 .wrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;align-items:start}
 @media (max-width:860px){.wrap{grid-template-columns:1fr}.doll{min-height:440px}.doll .fig img{max-height:440px}}
@@ -120,7 +125,7 @@ const D=JSON.parse(document.getElementById('d').textContent);
 let cur=null;
 function show(k){cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
  const s=D[k];const el=document.getElementById('cmp');const p=s.picks;
- let r='<h2>'+s.label+'</h2>';
+ let r='<h2>'+s.label+'</h2>'+(s.urgent?'<div class="urgbar">⚠ 빨리 교체하세요 · '+s.urgent+'</div>':'');
  if(p.length){r+='<div class="ranks">'+p.map((x,i)=>'<button data-i="'+i+'" onmouseenter="pick('+i+')" onclick="pick('+i+')"><b>'+(i+1)+'위</b><span style="color:'+x.qc+'">'+x.name+'</span>'+(x.better?' <span class="better">▲ 더 좋아요</span>':'')+'<span class="w">'+x.where+'</span></button>').join('')+'</div>';}
  else r+='<p class="hint">비교할 후보가 없어요.</p>';
  r+='<div class="pair"><div><p class="lab">지금 낀 것</p>'+(s.cur?s.cur.html:'<p class="hint">비어 있어요</p>')+'</div><div id="pp"></div></div>';
@@ -130,7 +135,7 @@ function show(k){cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList
 function pick(i){const x=D[cur].picks[i];
  document.querySelectorAll('.ranks button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));
  document.getElementById('pp').innerHTML='<p class="lab">'+(i+1)+'위 추천</p>'+x.html+x.diff+'<div class="src">구하는 곳: '+x.where+' · <a href="'+x.url+'" target="_blank" rel="noopener">Wowhead</a></div>';}
-const first=document.querySelector('.slot .up');
+const first=document.querySelector('.slot .urg')||document.querySelector('.slot .up');
 show(first?first.parentNode.dataset.k:document.querySelector('.slot').dataset.k); show.ready=1;
 """
 
@@ -188,7 +193,12 @@ def char_page(c, all_chars, updated):
         q = ((h["pv"].get("quality") or {}).get("type"))
         data[gk] = {"label": f'{label} · {html.escape(h["name"])}',
                     "cur": {"html": tip_html(h["pv"], h.get("icon"), None, h["url"])}, "picks": picks}
-        up = '<span class="up">▲</span>' if any(x["better"] for x in picks) else ""
+        urg = h.get("urgent")
+        if urg:
+            up = f'<span class="up urg" title="빨리 교체: {html.escape(urg)}">!</span>'
+        else:
+            up = '<span class="up">▲</span>' if any(x["better"] for x in picks) else ""
+        data[gk]["urgent"] = html.escape(urg) if urg else None
         bg = f'background-image:url({html.escape(h["icon"])});' if h.get("icon") else ""
         buttons[gk] = (f'<button class="slot" data-k="{gk}" title="{label}" onclick="show(\'{gk}\')" '
                        f'style="{bg}border-color:{QCSS.get(q, "#444")}">{up}</button>')
@@ -207,7 +217,7 @@ def char_page(c, all_chars, updated):
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
 <header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} · {updated} 기준</p></header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
-<div class="bottom">{bottom}</div><p class="hint">▲ 표시는 더 좋은 아이템이 있는 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p></div>
+<div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p></div>
 <div id="cmp" class="cmp"></div></div>
 <script type="application/json" id="d">{blob}</script><script>{JS}</script>
 {FOOT}

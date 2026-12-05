@@ -316,6 +316,26 @@ def advise(api, ch, pool):
     return out
 
 
+URGENT_LEVEL_GAP = 10   # 캐릭터 레벨보다 이만큼 이상 낮은 아이템
+URGENT_GAIN = 0.20      # 1위 추천이 이만큼(20%) 이상 좋으면
+
+
+def urgent(h, picks, char_level):
+    """빨리 바꿔야 하는 아이템이면 이유 한 줄, 아니면 None. 더 좋은 추천이 있을 때만."""
+    best = max((p for p in picks), key=lambda p: p["score"], default=None)
+    if not best or best["score"] <= h["score"]:
+        return None
+    lv = h.get("rl") if h.get("rl") and h["rl"] > 1 else h.get("ilvl")
+    if lv and char_level - lv >= URGENT_LEVEL_GAP:
+        return f"{char_level - lv}레벨 낮은 아이템"
+    if best["score"] - h["score"] >= 2 and (h["score"] <= 0 or best["score"] >= h["score"] * (1 + URGENT_GAIN)):
+        if h["score"] <= 0:
+            return "1위가 훨씬 좋음"
+        r = best["score"] / h["score"]
+        return f"1위가 {r:.0f}배 좋음" if r >= 2 else f"1위가 {round((r - 1) * 100)}% 더 좋음"
+    return None
+
+
 def run(api=None):
     """친구들 추천을 만들어 돌려준다. 아이템 하나하나 불러오는 데 몇 분 걸린다."""
     from concurrent.futures import ThreadPoolExecutor
@@ -349,6 +369,17 @@ def run(api=None):
         ch_pool = [it for it in pool.values() if (it.get("required_level") or 1) >= ch["level"] - 8]
         result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction", "race_ko", "render", "bg")} |
                       {"advice": advise(api, ch, ch_pool)})
+    # 지금 낀 아이템의 착용 레벨·아이템 레벨 (교체 권고에 씀)
+    worn = sorted({h["id"] for c in result for a in c["advice"] for h in a["have"]})
+    with ThreadPoolExecutor(8) as ex:
+        winfo = dict(zip(worn, ex.map(api.item, worn)))
+    for c in result:
+        for a in c["advice"]:
+            for h in a["have"]:
+                it = winfo.get(h["id"]) or {}
+                h["rl"] = it.get("required_level") or ((h["pv"].get("requirements") or {}).get("level") or {}).get("value")
+                h["ilvl"] = it.get("level")
+                h["urgent"] = urgent(h, a["picks"], c["level"])
     need = sorted({p["id"] for c in result for a in c["advice"] for p in a["picks"]})
     with ThreadPoolExecutor(8) as ex:
         icons = dict(zip(need, ex.map(api.icon, need)))
