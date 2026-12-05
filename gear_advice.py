@@ -27,26 +27,49 @@ NS = "static-forever-kr"
 # ── 가중치 ─────────────────────────────────────────────
 # 키: 아이템 능력치 이름. "dps" = 근접 무기 초당 공격력, "rdps" = 원거리 무기(활·총·석궁·마법봉) 초당 공격력.
 # hit/crit/spell_hit/spell_crit 는 1%당 값.
+# 특성(가장 많이 찍은 계열)별 능력치 가중치. 직업만 맞는 키가 없으면 직업 기본값을 쓴다.
+# 단위: 일반 능력치 1점당. hit·crit·spell_hit·spell_crit 는 1%당.
+_LOCK = {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "INTELLECT": 0.35, "STAMINA": 0.5, "SPIRIT": 0.2,
+         "MANA_REGENERATION": 0.8, "spell_hit": 10, "spell_crit": 6, "rdps": 0.4}
+_HUNT = {"AGILITY": 1.0, "RANGED_ATTACK_POWER": 0.45, "ATTACK_POWER": 0.45, "STAMINA": 0.4, "INTELLECT": 0.25,
+         "SPIRIT": 0.1, "armor": 0.01, "rdps": 2.5, "dps": 0.2, "hit": 10, "crit": 10}
 WEIGHTS = {
-    # 흑마법사: 암흑 주문 피해가 전부. 지능은 마나, 체력은 생명력 전환과 생존이라 렙업 중 꽤 쓸모 있음.
-    # 마법봉은 렙업 중 막타용이라 조금 쳐 줌. 근접 무기 공격력은 안 씀.
-    "WARLOCK": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0,
-                "BONUS_STAT_FIRE_DAMAGE_DONE": 0.3, "INTELLECT": 0.35, "STAMINA": 0.5, "SPIRIT": 0.25,
-                "MANA_REGENERATION": 1.0, "spell_hit": 10, "spell_crit": 8, "rdps": 0.4},
-    # 야성 드루이드(표범): 힘 1 = 전투력 2, 민첩 1 = 전투력 1 + 치명타 조금 → 둘 다 1.0.
-    # 변신 중에는 무기 공격력이 안 쓰여서 0.
-    "DRUID_feral": {"STRENGTH": 1.0, "AGILITY": 1.0, "ATTACK_POWER": 0.5, "STAMINA": 0.4, "INTELLECT": 0.1,
-                    "SPIRIT": 0.05, "armor": 0.02, "hit": 10, "crit": 10},
-    "DRUID": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.7,
-              "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.5, "INTELLECT": 0.5, "STAMINA": 0.4, "SPIRIT": 0.3,
-              "MANA_REGENERATION": 1.0, "spell_crit": 8, "spell_hit": 8},
-    # 사냥꾼: 원거리 무기 공격력이 피해의 대부분이라 크게(2.5). 민첩이 주 능력치, 힘은 안 씀.
-    "HUNTER": {"AGILITY": 1.0, "RANGED_ATTACK_POWER": 0.45, "ATTACK_POWER": 0.45, "STAMINA": 0.4,
-               "INTELLECT": 0.25, "SPIRIT": 0.1, "armor": 0.01, "rdps": 2.5, "dps": 0.2, "hit": 10, "crit": 10},
-    # 전사(렙업 중 방어 특성): 무기 공격력이 렙업 속도를 정함(2.0). 힘이 주, 체력·방어도로 버팀.
-    "WARRIOR": {"STRENGTH": 1.0, "AGILITY": 0.6, "STAMINA": 0.8, "ATTACK_POWER": 0.5, "armor": 0.03,
-                "DEFENSE_SKILL_RATING": 1.0, "dps": 2.0, "rdps": 0.1, "hit": 10, "crit": 10},
+    # 고통: 암흑 주문(부패·고통의 저주·흡수)만 쓴다 → 암흑 공격력 1.0, 화염 공격력 0.
+    # 지능은 마나 통, 정신력은 전투 밖 마나 회복이라 조금. 체력은 생명력 전환으로 마나가 돼서 꽤 쳐 줌.
+    "WARLOCK_affliction": {**_LOCK, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
+    # 악마: 암흑 화살 위주, 악마 수호(체력 15%↑) 때문에 체력을 더 쳐 줌. 화염은 0.
+    "WARLOCK_demonology": {**_LOCK, "STAMINA": 0.6, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
+    # 파괴: 화염(불태우기·점화·불타는 고통)과 암흑 화살을 같이 씀 → 화염 1.0, 암흑 0.8.
+    "WARLOCK_destruction": {**_LOCK, "BONUS_STAT_FIRE_DAMAGE_DONE": 1.0, "BONUS_STAT_SHADOW_DAMAGE_DONE": 0.8, "spell_crit": 9},
+    # 야성 드루이드(표범·곰): 힘 1 = 전투력 2, 민첩 1 = 전투력 1 + 치명타 조금 → 둘 다 1.0.
+    # 변신 중에는 무기 공격력·주문력이 안 쓰여서 0. 곰을 생각해 체력·방어도도 조금.
+    "DRUID_feral": {"STRENGTH": 1.0, "AGILITY": 1.0, "ATTACK_POWER": 0.5, "STAMINA": 0.5, "INTELLECT": 0.1,
+                    "SPIRIT": 0.05, "armor": 0.03, "hit": 10, "crit": 10},
+    # 조화: 천벌(자연)·월화(비전). 치유량은 안 씀.
+    "DRUID_balance": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.8,
+                      "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.6, "INTELLECT": 0.5, "STAMINA": 0.3, "SPIRIT": 0.3,
+                      "MANA_REGENERATION": 1.0, "spell_crit": 8, "spell_hit": 8},
+    # 회복: 치유량이 전부, 마나가 오래가야 해서 지능·정신력·마나 회복을 크게.
+    "DRUID_restoration": {"SPELL_HEALING_DONE": 1.0, "SPELL_POWER": 1.0, "INTELLECT": 0.6, "SPIRIT": 0.5,
+                          "MANA_REGENERATION": 1.5, "STAMINA": 0.25, "spell_crit": 6},
+    # 사냥꾼: 원거리 무기 공격력이 피해 대부분(2.5), 민첩이 주 능력치, 힘은 안 씀. 특성끼리 차이는 작음.
+    "HUNTER_beast-mastery": dict(_HUNT),
+    "HUNTER_marksmanship": {**_HUNT, "crit": 12},
+    "HUNTER_survival": {**_HUNT, "AGILITY": 1.2, "STAMINA": 0.5},
+    # 방어 전사: 버티는 게 먼저 → 체력·방어도·방어 숙련 크게, 힘·무기 공격력은 위협 수준용.
+    "WARRIOR_protection": {"STAMINA": 1.0, "STRENGTH": 0.7, "AGILITY": 0.6, "armor": 0.05, "DEFENSE_SKILL_RATING": 1.5,
+                           "ATTACK_POWER": 0.3, "dps": 1.2, "rdps": 0.1, "hit": 8, "crit": 4},
+    # 무기·분노 전사: 무기 공격력과 힘이 피해를 정함.
+    "WARRIOR_arms": {"STRENGTH": 1.0, "AGILITY": 0.7, "STAMINA": 0.3, "ATTACK_POWER": 0.5, "armor": 0.005,
+                     "dps": 2.5, "rdps": 0.1, "hit": 12, "crit": 12},
+    "WARRIOR_fury": {"STRENGTH": 1.0, "AGILITY": 0.7, "STAMINA": 0.3, "ATTACK_POWER": 0.5, "armor": 0.005,
+                     "dps": 2.0, "rdps": 0.1, "hit": 14, "crit": 12},
 }
+# 특성을 못 읽었을 때 직업 기본값
+WEIGHTS["WARLOCK"] = WEIGHTS["WARLOCK_affliction"]
+WEIGHTS["DRUID"] = WEIGHTS["DRUID_balance"]
+WEIGHTS["HUNTER"] = WEIGHTS["HUNTER_beast-mastery"]
+WEIGHTS["WARRIOR"] = WEIGHTS["WARRIOR_protection"]
 
 # 직업별로 낄 수 있는 방어구(item_subclass id: 1 천, 2 가죽, 3 사슬, 4 판금, 6 방패)와 무기
 ARMOR = {"WARLOCK": {1}, "DRUID": {1, 2}, "HUNTER": {1, 2, 3}, "WARRIOR": {1, 2, 3, 4, 6}}
@@ -91,7 +114,12 @@ def stats_of(it):
     for x in it.get("stats") or []:
         t = (x.get("type") or {}).get("type")
         if t:
-            s[t] = s.get(t, 0) + x.get("value", 0)
+            v = x.get("value", 0)
+            s[t] = s.get(t, 0) + v
+            # 포에버 장비의 등급 능력치: 적중 / 치명타 및 극대화 (1 = 1%) / 추가 방어도
+            for k in {"HIT_RATING": ("hit", "spell_hit"), "CRIT_RATING": ("crit", "spell_crit"),
+                      "EXTRA_ARMOR": ("armor",)}.get(t, ()):
+                s[k] = s.get(k, 0) + v
     for sp in it.get("spells") or []:
         d = sp.get("description") or ""
         if not d.startswith("착용 효과"):
@@ -115,10 +143,15 @@ def score(stats, w):
     return sum(v * w.get(k, 0) for k, v in stats.items())
 
 
-def weights_for(cls, spec_id):
+def weights_key(cls, spec_id):
     if cls == "DRUID" and "feral" in (spec_id or ""):
-        return WEIGHTS["DRUID_feral"]
-    return WEIGHTS.get(f"{cls}_{spec_id}") or WEIGHTS[cls]
+        return "DRUID_feral"
+    k = f"{cls}_{spec_id}"
+    return k if k in WEIGHTS else cls
+
+
+def weights_for(cls, spec_id):
+    return WEIGHTS[weights_key(cls, spec_id)]
 
 
 def fetch_profile(slug):
