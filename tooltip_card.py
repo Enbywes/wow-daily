@@ -61,6 +61,9 @@ def tooltip_lines(p, level=None):
         d = (s.get("display") or {}).get("display_string")
         if d:
             out.append((d, GREEN if s.get("is_equip_bonus") else WHITE, None))
+    for en in p.get("enchantments") or []:
+        if en.get("display_string"):
+            out.append((f'마법부여: {en["display_string"]}', GREEN, None))
     if (p.get("durability") or {}).get("display_string"):
         out.append((p["durability"]["display_string"], WHITE, None))
     req = p.get("requirements") or {}

@@ -216,7 +216,12 @@ FLAT = [
     (re.compile(r"암흑 계열.*?최대 (\d+)"), "BONUS_STAT_SHADOW_DAMAGE_DONE"),
     (re.compile(r"화염 계열.*?최대 (\d+)"), "BONUS_STAT_FIRE_DAMAGE_DONE"),
     (re.compile(r"자연 계열.*?최대 (\d+)"), "BONUS_STAT_NATURE_DAMAGE_DONE"),
+    (re.compile(r"냉기 계열.*?최대 (\d+)"), "BONUS_STAT_FROST_DAMAGE_DONE"),
+    (re.compile(r"비전 계열.*?최대 (\d+)"), "BONUS_STAT_ARCANE_DAMAGE_DONE"),
+    (re.compile(r"신성 계열.*?최대 (\d+)"), "BONUS_STAT_HOLY_DAMAGE_DONE"),
     (re.compile(r"모든 주문.*?피해.*?최대 (\d+)"), "SPELL_POWER"),
+    (re.compile(r"치유량.*?최대 (\d+)"), "SPELL_HEALING_DONE"),
+    (re.compile(r"5초마다 (\d+)의 마나"), "MANA_REGENERATION"),
 ]
 
 
