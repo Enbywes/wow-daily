@@ -229,23 +229,36 @@ def make_card_image(ch, prev, path):
     d.text((X, 40), ch["name"], font=_font(54), fill=ccol, stroke_width=2, stroke_fill=(0, 0, 0))
     lv_d = (ch["level"] - p["level"]) if p.get("level") else 0
     ilvl = ch.get("avg_ilvl")
-    d.text((X, 112), f'{ch["level"]}레벨', font=_font(44), fill=WHITE)
-    lvx = X + d.textlength(f'{ch["level"]}레벨', font=_font(44)) + 20
-    if lv_d > 0:
-        t = f"▲ +{lv_d}업!"
-        d.text((lvx, 118), t, font=_font(36), fill=GREEN)
-        lvx += d.textlength(t, font=_font(36)) + 20
+    # 레벨·템렙: 어제보다 오르면 초록 배지에 ▲, 내리면 빨강 ▼, 같으면 회색 '어제와 같음'
+    il_d = (ilvl - p["avg_ilvl"]) if (ilvl and p.get("avg_ilvl")) else 0
+
+    def badge(x, label, value, diff, digits):
+        up, down = round(diff, digits) > 0, round(diff, digits) < 0
+        bgc = (24, 92, 40, 235) if up else (110, 30, 26, 235) if down else (45, 40, 36, 220)
+        edge = (110, 230, 120) if up else (230, 100, 90) if down else (110, 100, 90)
+        f_lab, f_val, f_d = _font(22, False), _font(40), _font(30)
+        dtxt = (f"▲ +{diff:.{digits}f}" if up else f"▼ {diff:.{digits}f}" if down else "어제와 같음")
+        w_ = max(d.textlength(label, font=f_lab), d.textlength(value, font=f_val) + 14 + d.textlength(dtxt, font=f_d if up or down else f_lab)) + 32
+        d.rounded_rectangle([x, 106, x + w_, 196], 14, fill=bgc, outline=edge, width=3)
+        d.text((x + 16, 112), label, font=f_lab, fill=(220, 210, 200))
+        d.text((x + 16, 140), value, font=f_val, fill=WHITE)
+        vx = x + 16 + d.textlength(value, font=f_val) + 14
+        if up or down:
+            d.text((vx, 148), dtxt, font=f_d, fill=edge)
+        else:
+            d.text((vx, 156), dtxt, font=f_lab, fill=(160, 150, 140))
+        return x + w_ + 16
+
+    bx = badge(X, "레벨", str(ch["level"]), lv_d, 0)
     if ilvl:
-        il_d = ilvl - p["avg_ilvl"] if p.get("avg_ilvl") else 0
-        t = f"템렙 {ilvl:.1f}"
-        d.text((lvx, 120), t, font=_font(34), fill=GOLD)
-        if round(il_d, 1):
-            d.text((lvx + d.textlength(t, font=_font(34)) + 10, 124), f"+{il_d:.1f}" if il_d > 0 else f"{il_d:.1f}",
-                   font=_font(26), fill=GREEN if il_d > 0 else (230, 100, 90))
-    d.text((X, 172), f'{ch["race"]} {ch["class"]}', font=_font(30, False), fill=GREY)
+        badge(bx, "평균 템렙", f"{ilvl:.1f}", il_d, 1)
+    if lv_d > 0:
+        d.text((W - 40 - d.textlength("LEVEL UP!", font=_font(26)), 8), "LEVEL UP!", font=_font(26),
+               fill=(110, 230, 120), stroke_width=2, stroke_fill=(0, 0, 0))
+    d.text((X, 208), f'{ch["race"]} {ch["class"]}', font=_font(28, False), fill=GREY)
     spec = f'특성 {ch["spec_points"]}' + (f' {ch["main_spec"]}' if ch["main_spec"] else "")
-    d.text((X, 210), spec, font=_font(30, False), fill=GREY)
-    yy = 250
+    d.text((X, 242), spec, font=_font(28, False), fill=GREY)
+    yy = 280
     if ch["guild"]:
         d.text((X, yy), f'<{ch["guild"]}>', font=_font(30), fill=GOLD)
         yy += 40
@@ -265,16 +278,16 @@ def make_card_image(ch, prev, path):
         txt = f"{v:,.2f}%" if dg else f"{v:,.0f}"
         dv = (v - ps[k]) if k in ps else 0
         rows.append((lab, txt, dv, dg))
-    fl, fv, fd = _font(26, False), _font(30), _font(24)
+    fl, fv, fd = _font(26, False), _font(30), _font(20)
     colw = (W - 40 - X) // 2
     for n, (lab, txt, dv, dg) in enumerate(rows[:12]):
         cx = X + (n % 2) * colw
         cy = yy + (n // 2) * 62
         d.text((cx, cy), lab, font=fl, fill=GREY)
-        d.text((cx + 110, cy - 3), txt, font=fv, fill=WHITE)
+        d.text((cx + 96, cy - 3), txt, font=fv, fill=WHITE)
         if round(dv, dg or 0):
             tw = d.textlength(txt, font=fv)
-            d.text((cx + 118 + tw, cy + 2), f"+{dv:,.{dg}f}" if dv > 0 else f"{dv:,.{dg}f}", font=fd,
+            d.text((cx + 102 + tw, cy + 6), f"+{dv:,.{dg}f}" if dv > 0 else f"{dv:,.{dg}f}", font=fd,
                    fill=GREEN if dv > 0 else (230, 100, 90))
     if ch["updated"]:
         u = dt.datetime.fromisoformat(ch["updated"].replace("Z", "+00:00")).astimezone(KST)
