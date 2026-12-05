@@ -115,8 +115,7 @@ def weights_html(c):
     # 1%짜리(적중·치명타)는 다른 능력치와 단위가 달라 막대 길이에서 뺀다
     PCTK = ("hit", "crit", "haste", "block", "dodge", "parry")
     top = max((v for k, v in w.items() if not k.endswith(PCTK)), default=1) or 1
-    exk = next((k for k in ("INTELLECT", "AGILITY", "STRENGTH", "STAMINA") if w.get(k, 0) >= 0.2), "STAMINA")
-    exk = max(("INTELLECT", "AGILITY", "STRENGTH", "STAMINA"), key=lambda k: w.get(k, 0)) if exk == "INTELLECT" and w.get("STAMINA", 0) > w["INTELLECT"] * 3 else exk
+    exk = max(("STRENGTH", "AGILITY", "INTELLECT", "STAMINA"), key=lambda k: w.get(k, 0))
     rows = ""
     for k, v in sorted(w.items(), key=lambda kv: -kv[1]):
         pct = min(100, v / top * 100) if not k.endswith(PCTK) else min(100, v / 12 * 100)
