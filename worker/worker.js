@@ -38,7 +38,7 @@ const norm = (s) => (s || "").toLowerCase().replace(/[\s-]/g, "");
 async function answer(base, wanted) {
   let index;
   try {
-    const r = await fetch(`${base}/cards/index.json`, { cf: { cacheTtl: 300 } });
+    const r = await fetch(`${base}/cards/index.json`, { cf: { cacheTtl: 60 } });
     if (!r.ok) throw new Error(r.status);
     index = await r.json();
   } catch {
@@ -50,7 +50,8 @@ async function answer(base, wanted) {
     chars = chars.filter((c) => norm(c.slug) === w || norm(c.name) === w || norm(c.slug).startsWith(w));
     if (!chars.length) return { content: `⚠️ '${wanted}' 캐릭터를 못 찾았어요.`, flags: 64 };
   }
-  const v = (index.date || "").replace(/-/g, "");
+  // 디스코드가 그림을 오래 기억하지 않게, 카드를 새로 만들 때마다 주소가 바뀌게 한다
+  const v = `${index.date || ""}${index.time || ""}`.replace(/[^0-9]/g, "");
   const embeds = chars.slice(0, 10).map((c) => {
     let desc = `**${c.level}레벨**\n🔗 [전투정보실에서 보기](${c.armory})`;
     if (c.gear) desc += `\n🧰 [내 아이템 보기](${base}/${encodeURIComponent(c.gear)})`;
