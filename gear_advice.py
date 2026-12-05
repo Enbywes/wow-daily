@@ -157,6 +157,13 @@ WEIGHTS = {
                    "SPIRIT": 0.1, "MANA_REGENERATION": 0.3, "HIT_RATING": 1.2, "CRIT_RATING": 0.7, "HASTE_RATING": 0.9,
                    "SPELL_PENETRATION": 1.0, "STAMINA": 0.3, "rdps": 0.4, **_PCT_CASTER},
 }
+# 같은 수치면 모든 계열 주문력이 한 계열 공격력보다 조금 낫다(다른 계열 주문에도 붙으니까, 명각 12-05).
+_SCHOOLS = ("SHADOW", "FIRE", "FROST", "ARCANE", "NATURE", "HOLY")
+for _w in WEIGHTS.values():
+    _top = max(_w.get(f"BONUS_STAT_{x}_DAMAGE_DONE", 0) for x in _SCHOOLS)
+    for _k in ("SPELL_POWER", "SPELL_DAMAGE_DONE"):
+        if _top and _w.get(_k, 0) and _w[_k] <= _top:
+            _w[_k] = round(_top + 0.05, 2)
 # 특성을 못 읽었을 때 직업 기본값
 for _c, _k in {"WARLOCK": "WARLOCK_affliction", "DRUID": "DRUID_balance", "HUNTER": "HUNTER_beast-mastery",
                "WARRIOR": "WARRIOR_protection", "MAGE": "MAGE_frost", "PRIEST": "PRIEST_holy",
