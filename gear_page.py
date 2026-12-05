@@ -89,18 +89,20 @@ WNAME = {"SPELL_POWER": "주문력", "SPELL_DAMAGE_DONE": "주문 피해", "BONU
          "MANA_REGENERATION": "5초당 마나 회복", "spell_hit": "주문 적중 1%", "spell_crit": "주문 치명타 1%",
          "rdps": "원거리 무기 초당 공격력", "dps": "근접 무기 초당 공격력", "STRENGTH": "힘", "AGILITY": "민첩",
          "ATTACK_POWER": "전투력", "RANGED_ATTACK_POWER": "원거리 전투력", "armor": "방어도", "hit": "적중 1%",
-         "crit": "치명타 1%", "DEFENSE_SKILL_RATING": "방어 숙련", "SPELL_HEALING_DONE": "주문 치유"}
+         "crit": "치명타 1%", "DEFENSE_SKILL_RATING": "방어 숙련", "SPELL_HEALING_DONE": "주문 치유", "spell_haste": "시전 속도 1%",
+         "haste": "공격 속도 1%", "block": "방패 막기 1%", "block_value": "방패 피해 방어량", "dodge": "회피 1%",
+         "parry": "무기 막기 1%"}
 WNOTE = {
-    "WARLOCK_affliction": "고통은 암흑 주문만 써서 암흑 공격력이 핵심이고 화염 공격력은 0점이에요. 지능은 마나 통, 정신력은 전투 밖 마나 회복이라 조금만, 체력은 생명력 전환으로 마나가 돼서 꽤 쳐 줘요.",
+    "WARLOCK_affliction": "고통은 암흑 주문만 써서 암흑 공격력이 핵심이고 화염 공격력은 0점이에요. 지속 피해는 치명타가 안 터져서 치명타는 낮게, 적중은 높게 봐요. 생명력 전환이 있어 정신력은 거의 안 쳐 주고, 렙업 중 버티라고 체력을 조금 쳐 줘요.",
     "WARLOCK_demonology": "악마는 암흑 화살 위주라 암흑 공격력이 핵심, 화염은 0점이에요. 악마 수호로 체력이 늘어서 체력을 조금 더 쳐 줘요.",
     "WARLOCK_destruction": "파괴는 화염 주문과 암흑 화살을 같이 써서 화염 1, 암흑 0.8이에요. 극대화를 조금 더 쳐 줘요.",
-    "DRUID_feral": "야성(표범·곰)은 힘과 민첩이 똑같이 중요해요. 변신 중엔 무기 공격력과 주문력이 안 쓰여서 0점이에요.",
+    "DRUID_feral": "야성 표범은 힘과 민첩이 똑같이 중요하고(시뮬레이터 값도 거의 같음) 치명타·적중을 높게 봐요. 변신 중엔 무기 공격력과 주문력이 안 쓰여서 0점이에요.",
     "DRUID_balance": "조화는 주문 공격력과 자연·비전 공격력이 중심이에요. 치유량은 0점이에요.",
     "DRUID_restoration": "회복은 치유량이 전부고, 마나가 오래가야 해서 지능·정신력·마나 회복을 크게 쳐 줘요.",
-    "HUNTER_beast-mastery": "사냥꾼은 원거리 무기 공격력이 피해 대부분이라 가장 크게 쳐요. 민첩이 주 능력치고 힘은 안 써요.",
+    "HUNTER_beast-mastery": "야수 사냥꾼은 민첩이 주 능력치고 원거리 무기 공격력을 크게 쳐요. 포에버에선 펫이 치명타를 물려받아 치명타를 높게 봐요. 힘은 거의 안 써요.",
     "HUNTER_marksmanship": "사격은 야수와 거의 같고 치명타를 조금 더 쳐 줘요.",
     "HUNTER_survival": "생존은 민첩을 더 쳐 줘요.",
-    "WARRIOR_protection": "방어 전사는 버티는 게 먼저라 체력·방어도·방어 숙련을 크게 쳐요. 힘과 무기는 위협 수준용이에요.",
+    "WARRIOR_protection": "방어 전사는 체력을 기준(1)으로, 방어 숙련·민첩·회피·무기 막기를 크게 쳐요. 방패 막기와 방패 피해 방어량은 중간, 힘은 위협용으로 조금이에요. 주무기 공격력은 위협 수준을 정해서 꽤 쳐 줘요. 저항력은 특정 레이드용이라 0점이에요.",
     "WARRIOR_arms": "무기 전사는 무기 공격력과 힘이 피해를 정해요.",
     "WARRIOR_fury": "분노 전사는 힘과 적중이 중요해요.",
 }
@@ -111,15 +113,16 @@ def weights_html(c):
     w = ga.weights_for(c["cls"], c.get("spec"))
     key = ga.weights_key(c["cls"], c.get("spec"))
     # 1%짜리(적중·치명타)는 다른 능력치와 단위가 달라 막대 길이에서 뺀다
-    top = max((v for k, v in w.items() if not k.endswith(("hit", "crit"))), default=1) or 1
+    PCTK = ("hit", "crit", "haste", "block", "dodge", "parry")
+    top = max((v for k, v in w.items() if not k.endswith(PCTK)), default=1) or 1
     rows = ""
     for k, v in sorted(w.items(), key=lambda kv: -kv[1]):
-        pct = 100 if k.endswith(("hit", "crit")) else min(100, v / top * 100)
+        pct = min(100, v / top * 100) if not k.endswith(PCTK) else min(100, v / 12 * 100)
         rows += (f'<tr><td>{html.escape(WNAME.get(k, k))}</td><td style="width:44px;text-align:right">{v:g}</td>'
                  f'<td style="width:45%"><div class="bar" style="width:{pct:.0f}%"></div></td></tr>')
     return (f'<details class="wt"><summary>⚖️ 가중치 보기 · {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} 점수 기준</summary>'
             f'<p class="note">아이템 점수 = 능력치 × 가중치를 모두 더한 값이에요. 예: 지능 +6이면 6 × {w.get("INTELLECT", 0):g}점.</p>'
-            f'<table>{rows}</table><p class="note">{html.escape(WNOTE.get(key, ""))} 적중·치명타는 1%당 점수예요.</p></details>')
+            f'<table>{rows}</table><p class="note">{html.escape(WNOTE.get(key, ""))} 적중·치명타·회피처럼 %로 붙는 능력치는 1%당 점수예요. 기준은 WoWSims 시뮬레이터 값을 바탕으로 맞췄어요.</p></details>')
 
 
 def _xy(x):

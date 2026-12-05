@@ -27,43 +27,46 @@ NS = "static-forever-kr"
 # ── 가중치 ─────────────────────────────────────────────
 # 키: 아이템 능력치 이름. "dps" = 근접 무기 초당 공격력, "rdps" = 원거리 무기(활·총·석궁·마법봉) 초당 공격력.
 # hit/crit/spell_hit/spell_crit 는 1%당 값.
-# 특성(가장 많이 찍은 계열)별 능력치 가중치. 직업만 맞는 키가 없으면 직업 기본값을 쓴다.
-# 단위: 일반 능력치 1점당. hit·crit·spell_hit·spell_crit 는 1%당.
-_LOCK = {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "INTELLECT": 0.35, "STAMINA": 0.5, "SPIRIT": 0.2,
-         "MANA_REGENERATION": 0.8, "spell_hit": 10, "spell_crit": 6, "rdps": 0.4}
-_HUNT = {"AGILITY": 1.0, "RANGED_ATTACK_POWER": 0.45, "ATTACK_POWER": 0.45, "STAMINA": 0.4, "INTELLECT": 0.25,
-         "SPIRIT": 0.1, "armor": 0.01, "rdps": 2.5, "dps": 0.2, "hit": 10, "crit": 10}
+# 특성(가장 많이 찍은 계열)별 능력치 가중치. 주 능력치 = 1 로 맞춤.
+# 단위: 일반 능력치 1점당. hit·crit·spell_hit·spell_crit·haste·block·dodge·parry 는 1%당.
+# 기준: WoWSims(classic·sod) 기본 EP 값을 주 능력치 1로 나눠 맞추고, 렙업 중이라 체력을 조금 더 쳐 줌.
+#       Pawn_Sniper(클래식 Pawn 값), Wowhead·Method·Icy Veins 포에버 우선순위와 비교함 (docs/stat_weights.md).
+_LOCK = {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "INTELLECT": 0.25, "STAMINA": 0.3, "SPIRIT": 0.1,
+         "MANA_REGENERATION": 0.3, "spell_hit": 12, "spell_crit": 6, "spell_haste": 7, "rdps": 0.4}
+_HUNT = {"AGILITY": 1.0, "RANGED_ATTACK_POWER": 0.5, "ATTACK_POWER": 0.5, "STRENGTH": 0.1, "STAMINA": 0.3,
+         "INTELLECT": 0.15, "SPIRIT": 0.05, "armor": 0.005, "rdps": 2.6, "dps": 0.2, "hit": 15, "crit": 10, "haste": 6}
 WEIGHTS = {
-    # 고통: 암흑 주문(부패·고통의 저주·흡수)만 쓴다 → 암흑 공격력 1.0, 화염 공격력 0.
-    # 지능은 마나 통, 정신력은 전투 밖 마나 회복이라 조금. 체력은 생명력 전환으로 마나가 돼서 꽤 쳐 줌.
+    # 고통: 암흑 주문(부패·고통의 저주·흡수)만 씀 → 암흑 1.0, 화염 0. 지속 피해는 치명타가 안 터져 치명타는 낮게.
+    # 정신력은 생명력 전환이 있어 거의 안 쳐 줌(Icy Veins). 렙업 중 생존을 위해 체력 0.3.
     "WARLOCK_affliction": {**_LOCK, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
-    # 악마: 암흑 화살 위주, 악마 수호(체력 15%↑) 때문에 체력을 더 쳐 줌. 화염은 0.
-    "WARLOCK_demonology": {**_LOCK, "STAMINA": 0.6, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
-    # 파괴: 화염(불태우기·점화·불타는 고통)과 암흑 화살을 같이 씀 → 화염 1.0, 암흑 0.8.
-    "WARLOCK_destruction": {**_LOCK, "BONUS_STAT_FIRE_DAMAGE_DONE": 1.0, "BONUS_STAT_SHADOW_DAMAGE_DONE": 0.8, "spell_crit": 9},
-    # 야성 드루이드(표범·곰): 힘 1 = 전투력 2, 민첩 1 = 전투력 1 + 치명타 조금 → 둘 다 1.0.
-    # 변신 중에는 무기 공격력·주문력이 안 쓰여서 0. 곰을 생각해 체력·방어도도 조금.
-    "DRUID_feral": {"STRENGTH": 1.0, "AGILITY": 1.0, "ATTACK_POWER": 0.5, "STAMINA": 0.5, "INTELLECT": 0.1,
-                    "SPIRIT": 0.05, "armor": 0.03, "hit": 10, "crit": 10},
-    # 조화: 천벌(자연)·월화(비전). 치유량은 안 씀.
+    "WARLOCK_demonology": {**_LOCK, "STAMINA": 0.4, "BONUS_STAT_SHADOW_DAMAGE_DONE": 1.0, "BONUS_STAT_FIRE_DAMAGE_DONE": 0},
+    # 파괴: 암흑 화살·불태우기를 같이 씀 → 화염 1.0, 암흑 0.9(WoWSims 0.9). 치명타가 더 중요(8).
+    "WARLOCK_destruction": {**_LOCK, "BONUS_STAT_FIRE_DAMAGE_DONE": 1.0, "BONUS_STAT_SHADOW_DAMAGE_DONE": 0.9, "spell_crit": 8},
+    # 야성 표범: WoWSims 힘 2.4 ≈ 민첩 2.43 → 둘 다 1.0, 전투력 0.42, 적중 11, 치명타 12(1%당).
+    # 변신 중에는 무기 공격력·주문력이 안 쓰여서 0. 렙업 중 곰도 쓰니 체력·방어도 조금.
+    "DRUID_feral": {"STRENGTH": 1.0, "AGILITY": 1.0, "ATTACK_POWER": 0.42, "STAMINA": 0.3, "INTELLECT": 0.2,
+                    "SPIRIT": 0.1, "MANA_REGENERATION": 0.3, "armor": 0.02, "hit": 11, "crit": 12, "haste": 6,
+                    "dodge": 3},
     "DRUID_balance": {"SPELL_POWER": 1.0, "SPELL_DAMAGE_DONE": 1.0, "BONUS_STAT_NATURE_DAMAGE_DONE": 0.8,
-                      "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.6, "INTELLECT": 0.5, "STAMINA": 0.3, "SPIRIT": 0.3,
-                      "MANA_REGENERATION": 1.0, "spell_crit": 8, "spell_hit": 8},
-    # 회복: 치유량이 전부, 마나가 오래가야 해서 지능·정신력·마나 회복을 크게.
+                      "BONUS_STAT_ARCANE_DAMAGE_DONE": 0.6, "INTELLECT": 0.4, "STAMINA": 0.3, "SPIRIT": 0.2,
+                      "MANA_REGENERATION": 0.6, "spell_crit": 8, "spell_hit": 12, "spell_haste": 7},
     "DRUID_restoration": {"SPELL_HEALING_DONE": 1.0, "SPELL_POWER": 1.0, "INTELLECT": 0.6, "SPIRIT": 0.5,
-                          "MANA_REGENERATION": 1.5, "STAMINA": 0.25, "spell_crit": 6},
-    # 사냥꾼: 원거리 무기 공격력이 피해 대부분(2.5), 민첩이 주 능력치, 힘은 안 씀. 특성끼리 차이는 작음.
-    "HUNTER_beast-mastery": dict(_HUNT),
-    "HUNTER_marksmanship": {**_HUNT, "crit": 12},
-    "HUNTER_survival": {**_HUNT, "AGILITY": 1.2, "STAMINA": 0.5},
-    # 방어 전사: 버티는 게 먼저 → 체력·방어도·방어 숙련 크게, 힘·무기 공격력은 위협 수준용.
-    "WARRIOR_protection": {"STAMINA": 1.0, "STRENGTH": 0.7, "AGILITY": 0.6, "armor": 0.05, "DEFENSE_SKILL_RATING": 1.5,
-                           "ATTACK_POWER": 0.3, "dps": 1.2, "rdps": 0.1, "hit": 8, "crit": 4},
-    # 무기·분노 전사: 무기 공격력과 힘이 피해를 정함.
-    "WARRIOR_arms": {"STRENGTH": 1.0, "AGILITY": 0.7, "STAMINA": 0.3, "ATTACK_POWER": 0.5, "armor": 0.005,
-                     "dps": 2.5, "rdps": 0.1, "hit": 12, "crit": 12},
-    "WARRIOR_fury": {"STRENGTH": 1.0, "AGILITY": 0.7, "STAMINA": 0.3, "ATTACK_POWER": 0.5, "armor": 0.005,
-                     "dps": 2.0, "rdps": 0.1, "hit": 14, "crit": 12},
+                          "MANA_REGENERATION": 1.5, "STAMINA": 0.25, "spell_crit": 6, "spell_haste": 6},
+    # 사냥꾼: WoWSims(sod) 민첩 1.0 기준, 원거리 무기 초당 공격력 2.61, 적중 15, 치명타 10.2(1%당).
+    # 포에버는 펫이 치명타를 물려받아 치명타를 높게 봄(Wowhead·Method). 지능은 마나·정밀 조준 때문에 조금.
+    "HUNTER_beast-mastery": {**_HUNT, "crit": 12},
+    "HUNTER_marksmanship": {**_HUNT, "INTELLECT": 0.25, "crit": 11},
+    "HUNTER_survival": {**_HUNT, "AGILITY": 1.0, "STAMINA": 0.4, "crit": 10},
+    # 방어 전사: WoWSims 방어 탱커 값을 체력 1로 나눔 → 방어 숙련 1.4, 민첩 1.2, 힘 0.67, 방패 피해 방어량 0.6,
+    # 방패 막기·회피·무기 막기 1%당 0.6~1.1, 방어도 0.075, 주무기 초당 공격력 5(위협 수준). 적중·치명타는 낮게.
+    "WARRIOR_protection": {"STAMINA": 1.0, "DEFENSE_SKILL_RATING": 1.4, "AGILITY": 1.2, "STRENGTH": 0.67,
+                           "block_value": 0.6, "block": 0.6, "dodge": 1.1, "parry": 1.1, "armor": 0.075,
+                           "ATTACK_POWER": 0.14, "dps": 5.0, "rdps": 0.1, "hit": 0.6, "crit": 0.4},
+    # 무기·분노: WoWSims 힘 2.51, 민첩 1.86, 적중 28.7, 치명타 25.1(전투력 1 기준) → 힘 1로 나눔.
+    "WARRIOR_arms": {"STRENGTH": 1.0, "AGILITY": 0.74, "STAMINA": 0.2, "ATTACK_POWER": 0.4, "armor": 0.005,
+                     "dps": 4.7, "rdps": 0.1, "hit": 11, "crit": 10, "haste": 6},
+    "WARRIOR_fury": {"STRENGTH": 1.0, "AGILITY": 0.74, "STAMINA": 0.2, "ATTACK_POWER": 0.4, "armor": 0.005,
+                     "dps": 4.0, "rdps": 0.1, "hit": 11.5, "crit": 10, "haste": 6},
 }
 # 특성을 못 읽었을 때 직업 기본값
 WEIGHTS["WARLOCK"] = WEIGHTS["WARLOCK_affliction"]
@@ -92,13 +95,20 @@ SLOT_KO = {"head": "머리", "neck": "목", "shoulder": "어깨", "back": "망�
            "waist": "허리", "leg": "다리", "foot": "발", "finger": "반지", "trinket": "장신구", "offhand": "보조장비",
            "weapon": "주무기", "ranged": "원거리"}
 
-PCT = [  # 효과 문장 → 1%당 능력치
+PCT = [  # 효과 문장 → 1%당 능력치 (먼저 맞는 것 하나만)
+    (re.compile(r"방패.*?(?:막을|방어할) 확률.*?(\d+)%"), "block"),
+    (re.compile(r"무기 막기.*?(\d+)%"), "parry"),
+    (re.compile(r"회피.*?(\d+)%"), "dodge"),
+    (re.compile(r"시전 속도.*?(\d+)%"), "spell_haste"),
+    (re.compile(r"공격 속도.*?(\d+)%"), "haste"),
     (re.compile(r"주문.*?극대화.*?(\d+)%"), "spell_crit"),
     (re.compile(r"주문.*?적중.*?(\d+)%"), "spell_hit"),
     (re.compile(r"치명타.*?(\d+)%"), "crit"),
     (re.compile(r"적중.*?(\d+)%"), "hit"),
 ]
 FLAT = [
+    (re.compile(r"방패.*?방어량.*?(\d+)"), "block_value"),
+    (re.compile(r"방어 숙련.*?(\d+)"), "DEFENSE_SKILL_RATING"),
     (re.compile(r"원거리 전투력이 (\d+)"), "RANGED_ATTACK_POWER"),
     (re.compile(r"전투력이 (\d+)"), "ATTACK_POWER"),
     (re.compile(r"암흑 계열.*?최대 (\d+)"), "BONUS_STAT_SHADOW_DAMAGE_DONE"),
@@ -118,7 +128,9 @@ def stats_of(it):
             s[t] = s.get(t, 0) + v
             # 포에버 장비의 등급 능력치: 적중 / 치명타 및 극대화 (1 = 1%) / 추가 방어도
             for k in {"HIT_RATING": ("hit", "spell_hit"), "CRIT_RATING": ("crit", "spell_crit"),
-                      "EXTRA_ARMOR": ("armor",)}.get(t, ()):
+                      "HASTE_RATING": ("haste", "spell_haste"), "EXTRA_ARMOR": ("armor",),
+                      "PARRY_RATING": ("parry",), "DODGE_RATING": ("dodge",), "BLOCK_RATING": ("block",),
+                      "BLOCK_VALUE": ("block_value",)}.get(t, ()):
                 s[k] = s.get(k, 0) + v
     for sp in it.get("spells") or []:
         d = sp.get("description") or ""
