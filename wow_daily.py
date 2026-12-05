@@ -4,9 +4,10 @@
 data/history/ 에 저장한 전날 기록과 비교해 오른 값을 보여 준다.
 
 환경 변수
-  DISCORD_WEBHOOK          디스코드 웹후크 주소 (GitHub Secrets)
+  DISCORD_WEBHOOK          디스코드 웹후크 주소 (GitHub Secrets). 채널이 여럿이면 한 줄에 하나씩
   BLIZZARD_CLIENT_ID/SECRET 있으면 아이템 레벨을 더한다 (선택)
   DRY_RUN=1                 디스코드에 올리지 않고 preview.json 만 만든다
+  NO_HISTORY=1              data/history 에 기록하지 않는다 (한 시간마다 새로고침용)
 """
 import datetime as dt
 import json
@@ -432,7 +433,8 @@ def main():
     HIST.mkdir(parents=True, exist_ok=True)
     record = dict(prev) if prev else {}
     record.update({c["slug"]: {k: v for k, v in c.items() if k != "card_file"} for c in chars})
-    (HIST / f"{today}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
+    if os.environ.get("NO_HISTORY") != "1":  # 한 시간마다 하는 새로고침은 기록을 남기지 않음
+        (HIST / f"{today}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
 
     if os.environ.get("DRY_RUN") == "1" or not os.environ.get("DISCORD_WEBHOOK"):
         (ROOT / "preview.json").write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
@@ -447,11 +449,21 @@ def main():
         parts.append((f'--{boundary}\r\nContent-Disposition: form-data; name="files[{i}]"; filename="{ch["card_file"]}"\r\n'
                       f'Content-Type: image/jpeg\r\n\r\n').encode() + data + b"\r\n")
     body = b"".join(parts) + f"--{boundary}--\r\n".encode()
-    req = urllib.request.Request(
-        os.environ["DISCORD_WEBHOOK"], data=body,
-        headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": UA}, method="POST")
-    urllib.request.urlopen(req, timeout=60)
-    print("posted", len(embeds), "characters")
+    # 웹후크 주소를 줄바꿈(또는 쉼표)으로 여러 개 넣으면 채널마다 올린다
+    hooks = [h.strip() for h in os.environ["DISCORD_WEBHOOK"].replace(",", "\n").split("\n") if h.strip()]
+    ok = 0
+    for n, hook in enumerate(hooks, 1):
+        req = urllib.request.Request(
+            hook, data=body,
+            headers={"Content-Type": f"multipart/form-data; boundary={boundary}", "User-Agent": UA}, method="POST")
+        try:
+            urllib.request.urlopen(req, timeout=60)
+            ok += 1
+        except Exception as e:  # 한 채널이 실패해도 나머지는 올린다 (주소는 로그에 남기지 않음)
+            print(f"channel {n} failed:", type(e).__name__, getattr(e, "code", ""))
+    print("posted", len(embeds), "characters to", ok, "of", len(hooks), "channels")
+    if not ok:
+        sys.exit(1)
     if not chars:
         sys.exit(1)
 
