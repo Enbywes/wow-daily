@@ -128,7 +128,7 @@ def item_levels(ids):
             token = json.loads(urllib.request.urlopen(req, timeout=30).read())["access_token"]
             for i in need:
                 # 와우 포에버 전용 아이템은 forever, 옛 아이템은 다른 이름표에 있을 수 있어 차례로 본다
-                for ns in ("static-forever-kr", "static-classic-kr", "static-classic1x-kr", "static-kr",
+                for ns in ("static-forever-kr", "static-classic1x-kr", "static-classic-kr", "static-kr",
                            "static-forever-us", "static-classic-us"):
                     region = ns.rsplit("-", 1)[1]
                     try:
