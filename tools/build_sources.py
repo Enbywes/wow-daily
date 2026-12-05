@@ -269,7 +269,7 @@ def main(qdb):
                 g = npc_info(npc_start[0])
                 if g:
                     giver = {"name": g["name"], "zone": g["zone"], "xy": g["xy"]}
-            src.append({"t": "quest", "name": col(ko, 1) or col(qq, 1),
+            src.append({"t": "quest", "id": qid, "name": col(ko, 1) or col(qq, 1),
                         "zone": ZONES.get(zone, "") if zone > 0 else "", "side": side,
                         "qlvl": col(qq, 5), "rlvl": col(qq, 4), "giver": giver,
                         "text": " ".join(t for t in text if isinstance(t, str))[:300]})

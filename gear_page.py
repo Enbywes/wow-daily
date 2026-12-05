@@ -50,7 +50,7 @@ section h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px
 .srcbox{background:#101320;border:1px solid #3a3f55;border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px}
 .srcbox .sr{display:flex;gap:10px;padding:6px 0;border-top:1px solid #23273a}.srcbox .sr:first-of-type{border-top:0}
 .srcbox .si{font-size:20px;line-height:1.2}.srcbox .st{font-size:12px;color:var(--gold);font-weight:bold}
-.srcbox .sd{font-size:13px;color:var(--dim);margin-top:2px}.srcbox .dim,.dim{color:var(--dim)}
+.srcbox .sd{font-size:13px;color:var(--dim);margin-top:2px}.srcbox .dim,.dim{color:var(--dim)}.srcbox a.ql{color:#ffd76a;text-decoration:none}.srcbox a.ql:hover{text-decoration:underline}
 .src a{color:#7fb7ff}
 .empty{color:var(--dim);font-size:13px}
 footer{color:var(--dim);font-size:12px;margin:20px 0 8px}
@@ -156,7 +156,7 @@ def source_detail(iid, name, faction="HORDE", where=""):
                 sub.append(f'주는 사람: <b>{e(g["name"])}</b> · {e(g.get("zone") or z)}{_xy(g.get("xy"))}')
             if s.get("text"):
                 sub.append(f'할 일: {e(s["text"])}')
-            rows.append(("📜", "퀘스트 보상", (f'「<b>{e(s["name"])}</b>」' if s.get("name") else "이름 모를 퀘스트") + (f' <span class="dim">({", ".join(lv)})</span>' if lv else ""),
+            rows.append(("📜", "퀘스트 보상", ((f'<a class="ql" href="https://www.wowhead.com/forever/ko/quest={int(s["id"])}" target="_blank" rel="noopener">「<b>{e(s["name"])}</b>」 ↗</a>' if s.get("id") else f'「<b>{e(s["name"])}</b>」') if s.get("name") else "이름 모를 퀘스트") + (f' <span class="dim">({", ".join(lv)})</span>' if lv else ""),
                          "<br>".join(sub)))
         elif s["t"] == "object":
             rows.append(("📦", "보물상자·채집물", "필드에서 열거나 캐서 얻어요", ""))
