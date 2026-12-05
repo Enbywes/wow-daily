@@ -318,6 +318,18 @@ def advise(api, ch, pool):
     return out
 
 
+CRAFT_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "crafting.json")
+
+
+def load_crafting():
+    """data/crafting.json (전문기술 탭 자료) → 만들어지는 아이템 id → {prof, patterns, trainer}"""
+    try:
+        d = json.load(open(CRAFT_PATH, encoding="utf-8"))
+    except Exception:
+        return {}
+    return {i["id"]: i for i in d.get("items", [])}
+
+
 URGENT_LEVEL_GAP = 10   # 캐릭터 레벨보다 이만큼 이상 낮은 아이템
 URGENT_GAIN = 0.20      # 1위 추천이 이만큼(20%) 이상 좋으면
 
@@ -382,6 +394,20 @@ def run(api=None):
                 h["rl"] = it.get("required_level") or ((h["pv"].get("requirements") or {}).get("level") or {}).get("value")
                 h["ilvl"] = it.get("level")
                 h["urgent"] = urgent(h, a["picks"], c["level"])
+    # 제작 아이템: 도안의 필요 평판 (블리자드 아이템 정보)
+    craft = load_crafting()
+    pids = sorted({pt["id"] for c in result for a in c["advice"] for p in a["picks"]
+                   for pt in (craft.get(p["id"]) or {}).get("patterns", [])})
+    with ThreadPoolExecutor(8) as ex:
+        pinfo = dict(zip(pids, ex.map(api.item, pids)))
+    for c in result:
+        for a in c["advice"]:
+            for p in a["picks"]:
+                for pt in (craft.get(p["id"]) or {}).get("patterns", []):
+                    it = pinfo.get(pt["id"]) or {}
+                    rep = ((it.get("preview_item") or it).get("requirements") or {}).get("reputation") or {}
+                    if rep.get("display_string"):
+                        p.setdefault("pattern_rep", {})[str(pt["id"])] = rep["display_string"]
     need = sorted({p["id"] for c in result for a in c["advice"] for p in a["picks"]})
     with ThreadPoolExecutor(8) as ex:
         icons = dict(zip(need, ex.map(api.icon, need)))
