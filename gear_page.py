@@ -50,7 +50,7 @@ section h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px
 .srcbox{background:#101320;border:1px solid #3a3f55;border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px}
 .srcbox .sr{display:flex;gap:10px;padding:6px 0;border-top:1px solid #23273a}.srcbox .sr:first-of-type{border-top:0}
 .srcbox .si{font-size:20px;line-height:1.2}.srcbox .st{font-size:12px;color:var(--gold);font-weight:bold}
-.srcbox .sd{font-size:13px;color:var(--dim);margin-top:2px}.srcbox .dim,.dim{color:var(--dim)}
+.srcbox .sd{font-size:13px;color:var(--dim);margin-top:2px}.srcbox .dim,.dim{color:var(--dim)}.srcbox .rep{color:#7fd4ff;font-weight:bold}.srcbox a.ql{color:#ffd76a;text-decoration:none}.srcbox a.ql:hover{text-decoration:underline}
 .src a{color:#7fb7ff}
 .empty{color:var(--dim);font-size:13px}
 footer{color:var(--dim);font-size:12px;margin:20px 0 8px}
@@ -117,14 +117,61 @@ def _xy(x):
     return f" ({x[0]}, {x[1]})" if x else ""
 
 
-def source_detail(iid, name, faction="HORDE"):
+def _money(c):
+    if not c:
+        return ""
+    g, sv, cp = c // 10000, c // 100 % 100, c % 100
+    return " ".join(f"{v}{u}" for v, u in ((g, "골"), (sv, "실"), (cp, "동")) if v)
+
+
+def pattern_lines(iid, rep, side):
+    """제작 아이템의 도안: 이름·필요 숙련도·도안 파는 곳·필요 평판·가격."""
+    from gear_advice import SOURCES, load_crafting
+    if not hasattr(pattern_lines, "craft"):
+        pattern_lines.craft = load_crafting()
+    c = pattern_lines.craft.get(iid)
+    e = lambda x: html.escape(str(x or ""))
+    if not c:
+        return ""
+    if c.get("trainer"):
+        return "기술 전문가에게 배워요"
+    out = []
+    for pt in c.get("patterns", [])[:2]:
+        line = f'도안 <b>{e(pt["name"])}</b>' + (f' (숙련도 {pt["skill"]})' if pt.get("skill") else "")
+        subs = []
+        for s in SOURCES.get(str(pt["id"]), []):
+            if s.get("side") and side not in s["side"]:
+                continue
+            z = s.get("zone") or ""
+            if s["t"] == "vendor":
+                subs.append(f'🛒 상인 <b>{e(s["name"])}</b> · {e(z)}{_xy(s.get("xy"))}')
+            elif s["t"] == "drop":
+                subs.append(f'{"🏰 던전 " + e(z) + " · " if s.get("dungeon") else "🗡️ "}<b>{e(s["name"])}</b>' +
+                            ("" if s.get("dungeon") else f" · {e(z)}{_xy(s.get('xy'))}") + " 드롭")
+            elif s["t"] == "world":
+                subs.append(f"🎲 여러 몹 드롭 · {e(z)}")
+            elif s["t"] == "quest":
+                subs.append(f'📜 퀘스트 「{e(s.get("name"))}」')
+            elif s["t"] == "object":
+                subs.append("📦 보물상자")
+        r = rep.get(str(pt["id"]))
+        if r:
+            subs.append(f'<span class="rep">⚑ {e(r)}</span>')
+        if pt.get("price"):
+            subs.append(f'💰 도안 가격 {_money(pt["price"])}')
+        out.append(line + "".join(f"<br>　{x}" for x in subs[:4]))
+    return "<br>".join(out)
+
+
+def source_detail(iid, name, faction="HORDE", where="", rep=None):
     """구하는 곳 자세히 (QuestieDB 자료). 아이템 하나의 HTML 상자."""
     from gear_advice import SOURCES, RECIPES
     side = "H" if faction == "HORDE" else "A"
-    e = html.escape
+    e = lambda x: html.escape(str(x or ""))
     rows = []
-    if name in RECIPES:
-        rows.append(("🔨", "제작", f"<b>{e(RECIPES[name])}</b>으로 만들어요", ""))
+    craft = RECIPES.get(name) or (where.split(" / ")[0][4:] if where.startswith("제작: ") else None)
+    if craft:
+        rows.append(("🔨", "제작", f"<b>{e(craft)}</b>으로 만들어요", pattern_lines(iid, rep or {}, side)))
     for s in SOURCES.get(str(iid), []):
         if s.get("side") and side not in s["side"]:
             continue
@@ -155,7 +202,7 @@ def source_detail(iid, name, faction="HORDE"):
                 sub.append(f'주는 사람: <b>{e(g["name"])}</b> · {e(g.get("zone") or z)}{_xy(g.get("xy"))}')
             if s.get("text"):
                 sub.append(f'할 일: {e(s["text"])}')
-            rows.append(("📜", "퀘스트 보상", f'「<b>{e(s["name"])}</b>」' + (f' <span class="dim">({", ".join(lv)})</span>' if lv else ""),
+            rows.append(("📜", "퀘스트 보상", ((f'<a class="ql" href="https://www.wowhead.com/forever/ko/quest={int(s["id"])}" target="_blank" rel="noopener">「<b>{e(s["name"])}</b>」 ↗</a>' if s.get("id") else f'「<b>{e(s["name"])}</b>」') if s.get("name") else "이름 모를 퀘스트") + (f' <span class="dim">({", ".join(lv)})</span>' if lv else ""),
                          "<br>".join(sub)))
         elif s["t"] == "object":
             rows.append(("📦", "보물상자·채집물", "필드에서 열거나 캐서 얻어요", ""))
@@ -283,7 +330,7 @@ def char_page(c, all_chars, updated):
                           "where": html.escape(p.get("where") or "자료 없음"),
                           "url": html.escape(p["url"]), "better": p["score"] > h["score"],
                           "diff": diff_html(stat_diff(p["pv"], h["pv"])),
-                          "detail": source_detail(p["id"], p["name"], c.get("faction", "HORDE"))})
+                          "detail": source_detail(p["id"], p["name"], c.get("faction", "HORDE"), p.get("where") or "", p.get("pattern_rep"))})
         q = ((h["pv"].get("quality") or {}).get("type"))
         data[gk] = {"label": f'{label} · {html.escape(h["name"])}',
                     "cur": {"html": tip_html(h["pv"], h.get("icon"), None, h["url"])}, "picks": picks}
