@@ -115,13 +115,15 @@ def weights_html(c):
     # 1%짜리(적중·치명타)는 다른 능력치와 단위가 달라 막대 길이에서 뺀다
     PCTK = ("hit", "crit", "haste", "block", "dodge", "parry")
     top = max((v for k, v in w.items() if not k.endswith(PCTK)), default=1) or 1
+    exk = next((k for k in ("INTELLECT", "AGILITY", "STRENGTH", "STAMINA") if w.get(k, 0) >= 0.2), "STAMINA")
+    exk = max(("INTELLECT", "AGILITY", "STRENGTH", "STAMINA"), key=lambda k: w.get(k, 0)) if exk == "INTELLECT" and w.get("STAMINA", 0) > w["INTELLECT"] * 3 else exk
     rows = ""
     for k, v in sorted(w.items(), key=lambda kv: -kv[1]):
         pct = min(100, v / top * 100) if not k.endswith(PCTK) else min(100, v / 12 * 100)
         rows += (f'<tr><td>{html.escape(WNAME.get(k, k))}</td><td style="width:44px;text-align:right">{v:g}</td>'
                  f'<td style="width:45%"><div class="bar" style="width:{pct:.0f}%"></div></td></tr>')
     return (f'<details class="wt"><summary>⚖️ 가중치 보기 · {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} 점수 기준</summary>'
-            f'<p class="note">아이템 점수 = 능력치 × 가중치를 모두 더한 값이에요. 예: 지능 +6이면 6 × {w.get("INTELLECT", 0):g}점.</p>'
+            f'<p class="note">아이템 점수 = 능력치 × 가중치를 모두 더한 값이에요. 예: {html.escape(WNAME.get(exk, exk))} +6이면 6 × {w.get(exk, 0):g} = {6 * w.get(exk, 0):g}점.</p>'
             f'<table>{rows}</table><p class="note">{html.escape(WNOTE.get(key, ""))} 적중·치명타·회피처럼 %로 붙는 능력치는 1%당 점수예요. 기준은 WoWSims 시뮬레이터 값을 바탕으로 맞췄어요.</p></details>')
 
 
