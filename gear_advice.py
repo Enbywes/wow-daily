@@ -23,7 +23,6 @@ from wow_daily import ARMORY, UA, CONFIG, http_get
 
 API = "https://kr.api.blizzard.com"
 NS = "static-forever-kr"
-NS_OLD = "static-classic1x-kr"  # 옛 와우 자료: 포에버 자료에 없거나 '착용 효과'가 빠진 옛 아이템을 여기서 채움
 
 # ── 가중치 ─────────────────────────────────────────────
 # 키: 아이템 능력치 이름. "dps" = 근접 무기 초당 공격력, "rdps" = 원거리 무기(활·총·석궁·마법봉) 초당 공격력.
@@ -256,32 +255,6 @@ def stats_of(it):
     return s
 
 
-POWER_KEYS = {"SPELL_POWER", "SPELL_DAMAGE_DONE", "SPELL_HEALING_DONE", "ATTACK_POWER", "RANGED_ATTACK_POWER",
-              "MANA_REGENERATION"} | {f"BONUS_STAT_{x}_DAMAGE_DONE" for x in ("SHADOW", "FIRE", "FROST", "ARCANE", "NATURE", "HOLY")}
-
-
-def _power_key(d):
-    """'착용 효과' 문장이 주문력·전투력·마나 회복이면 그 능력치 이름."""
-    if not d.startswith("착용 효과"):
-        return None
-    for rx, k in PCT + FLAT:
-        if rx.search(d):
-            return k if k in POWER_KEYS else None
-    return None
-
-
-def has_power(p):
-    """주문력·전투력·마나 회복 같은 '착용 효과' 능력치가 이미 들어 있나."""
-    if any(((x.get("type") or {}).get("type")) in POWER_KEYS for x in p.get("stats") or []):
-        return True
-    return any(_power_key(sp.get("description") or "") for sp in p.get("spells") or [])
-
-
-def power_spells(p):
-    """옛 와우 자료에서 점수에 들어가는 '착용 효과'만 골라낸다."""
-    return [sp for sp in p.get("spells") or [] if _power_key(sp.get("description") or "")]
-
-
 def score(stats, w):
     return sum(v * w.get(k, 0) for k, v in stats.items())
 
@@ -321,50 +294,32 @@ class Api:
         self.token = json.loads(urllib.request.urlopen(req, timeout=30).read())["access_token"]
         self.cache = {}
 
-    def get(self, path, ns=None, **params):
-        q = urllib.parse.urlencode({**params, "namespace": ns or NS, "locale": "ko_KR"})
+    def get(self, path, **params):
+        q = urllib.parse.urlencode({**params, "namespace": NS, "locale": "ko_KR"})
         return json.loads(http_get(f"{API}{path}?{q}", {"Authorization": f"Bearer {self.token}"}))
 
-    def search(self, ns=None, **params):
+    def search(self, **params):
         out, page = [], 1
         while True:
-            j = self.get("/data/wow/search/item", ns=ns, _pageSize=1000, _page=page, orderby="id", **params)
+            j = self.get("/data/wow/search/item", _pageSize=1000, _page=page, orderby="id", **params)
             out += [r["data"] for r in j.get("results", [])]
             if page >= j.get("pageCount", 1):
                 return out
             page += 1
 
     def icon(self, iid):
-        for ns in (NS, NS_OLD):
-            try:
-                m = self.get(f"/data/wow/media/item/{iid}", ns=ns)
-                return next((a["value"] for a in m.get("assets", []) if a["key"] == "icon"), None)
-            except Exception:
-                pass
-        return None
-
-    def _raw(self, iid, ns):
         try:
-            return self.get(f"/data/wow/item/{iid}", ns=ns)
+            m = self.get(f"/data/wow/media/item/{iid}")
+            return next((a["value"] for a in m.get("assets", []) if a["key"] == "icon"), None)
         except Exception:
             return None
 
     def item(self, iid):
-        """포에버 자료를 먼저 쓰고, 없으면 옛 와우 자료. 포에버 자료에 주문력이 빠진 옛 아이템은
-        옛 자료의 '착용 효과'(예: 주문 피해 최대 +9)를 붙인다."""
         if iid not in self.cache:
-            it = self._raw(iid, NS)
-            if it is None:
-                it = self._raw(iid, NS_OLD)
-                if it:
-                    it["_ns"] = NS_OLD
-            elif not has_power(it.get("preview_item") or {}):
-                old = self._raw(iid, NS_OLD)
-                add = power_spells((old or {}).get("preview_item") or {})
-                if add:
-                    p = it.setdefault("preview_item", {})
-                    p["spells"] = (p.get("spells") or []) + add
-            self.cache[iid] = it
+            try:
+                self.cache[iid] = self.get(f"/data/wow/item/{iid}")
+            except Exception:
+                self.cache[iid] = None
         return self.cache[iid]
 
 
@@ -560,35 +515,17 @@ def run(api=None):
             print(f"{slug}: {e}", file=sys.stderr)
     if not chars:
         return []
-    # 전투정보실 장비 자료에 주문력 같은 '착용 효과'가 빠진 옛 아이템(예: 최면의 단검)은 옛 와우 자료에서 채운다
-    worn_ids = sorted({g["id"] for c in chars for g in c["gear"].values() if isinstance(g, dict) and g.get("id")})
-    with ThreadPoolExecutor(8) as ex:
-        worn_info = dict(zip(worn_ids, ex.map(api.item, worn_ids)))
-    for c in chars:
-        for g in c["gear"].values():
-            if not isinstance(g, dict) or has_power(g):
-                continue
-            add = power_spells((worn_info.get(g.get("id")) or {}).get("preview_item") or {})
-            if add:
-                g["spells"] = (g.get("spells") or []) + add
     lvl_min = max(1, min(c["level"] for c in chars) - 8)
     lvl_max = max(c["level"] for c in chars)
     pool = {}
-    # 포에버 자료에 없는 옛 아이템도 게임에서는 나오므로 옛 와우 자료 검색 결과도 합친다
-    for ns in (NS, NS_OLD):
-        for cid in (2, 4):
-            try:
-                for it in api.search(ns=ns, **{"required_level": f"[{lvl_min},{lvl_max}]", "item_class.id": str(cid)}):
-                    pool.setdefault(it["id"], it)
-            except Exception as e:
-                print("검색 실패", ns, cid, e, file=sys.stderr)
+    for cid in (2, 4):
+        for it in api.search(**{"required_level": f"[{lvl_min},{lvl_max}]", "item_class.id": str(cid)}):
+            pool[it["id"]] = it
     # 검색 결과는 이름이 여러 언어 묶음이라, 아이템을 하나씩 한국어로 다시 불러 온다
     ids = [i for i in pool if (pool[i].get("quality") or {}).get("type") not in ("POOR", "COMMON")]
     with ThreadPoolExecutor(8) as ex:
         fulls = dict(zip(ids, ex.map(api.item, ids)))
-    # 옛 와우 자료에만 있는 아이템은 포에버에서 구하는 곳(QuestieDB 포에버 자료)이나 제작법이 있을 때만 쓴다
-    known = set(SOURCES) | {str(i) for i in load_crafting()}
-    pool = {i: f for i, f in fulls.items() if f and (f.get("_ns") != NS_OLD or str(i) in known)}
+    pool = {i: f for i, f in fulls.items() if f}
     print("후보 아이템", len(pool), file=sys.stderr)
     result = []
     for ch in chars:
