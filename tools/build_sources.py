@@ -194,8 +194,21 @@ def main(qdb):
         zone = col(n, 9) or 0
         if not zone and isinstance(col(n, 7), dict) and col(n, 7):
             zone = next(iter(col(n, 7)))
+        spawns = col(n, 7) if isinstance(col(n, 7), dict) else {}
+        pts = spawns.get(zone) or next(iter(spawns.values()), None) if spawns else None
+        xy = None
+        if isinstance(pts, dict):
+            pts = list(pts.values())
+        if pts:
+            p0 = pts[0]
+            if isinstance(p0, dict):
+                p0 = list(p0.values())
+            if isinstance(p0, (list, tuple)) and len(p0) >= 2 and p0[0] is not None and p0[0] >= 0:
+                xy = [round(p0[0]), round(p0[1])]
+        lo, hi = col(n, 4), col(n, 5)
+        lvl = (f"{lo}" if lo == hi else f"{lo}~{hi}") if lo else ""
         return {"name": name, "zone": ZONES.get(zone, ""), "dungeon": zone in DUNGEONS, "rank": col(n, 6) or 0,
-                "side": col(n, 13) or "", "lvl": col(n, 5)}
+                "side": col(n, 13) or "", "lvl": lvl, "xy": xy}
 
     out = {}
     for iid, it in items.items():
@@ -220,14 +233,14 @@ def main(qdb):
             else:
                 for x in infos[:3]:
                     src.append({"t": "drop", "name": x["name"], "zone": x["zone"], "boss": x["rank"] in (1, 2, 3, 4),
-                                "dungeon": x["dungeon"], "rare": x["rank"] in (2, 4)})
+                                "dungeon": x["dungeon"], "rare": x["rank"] in (2, 4), "lvl": x["lvl"], "xy": x["xy"]})
         vend = col(it, 14) or []
         if isinstance(vend, dict):
             vend = list(vend.values())
         for nid in vend[:4]:
             x = npc_info(nid)
             if x:
-                src.append({"t": "vendor", "name": x["name"], "zone": x["zone"], "side": x["side"]})
+                src.append({"t": "vendor", "name": x["name"], "zone": x["zone"], "side": x["side"], "xy": x["xy"]})
         qr = col(it, 6) or []
         if isinstance(qr, dict):
             qr = list(qr.values())
@@ -239,8 +252,27 @@ def main(qdb):
             side = "AH" if not races else ("H" if races & HORDE_RACES and not races & ALLIANCE_RACES else
                                            "A" if races & ALLIANCE_RACES and not races & HORDE_RACES else "AH")
             zone = col(qq, 17) or 0
-            src.append({"t": "quest", "name": col(ko_quest.get(qid) or [], 1) or col(qq, 1),
-                        "zone": ZONES.get(zone, "") if zone > 0 else "", "side": side})
+            ko = ko_quest.get(qid) or []
+            text = col(ko, 2) or col(qq, 8) or []
+            if isinstance(text, dict):
+                text = list(text.values())
+            if isinstance(text, str):
+                text = [text]
+            starts = col(qq, 2) or []
+            if isinstance(starts, dict):
+                starts = list(starts.values())
+            giver = None
+            npc_start = (starts[0] if starts else None) or []
+            if isinstance(npc_start, dict):
+                npc_start = list(npc_start.values())
+            if npc_start:
+                g = npc_info(npc_start[0])
+                if g:
+                    giver = {"name": g["name"], "zone": g["zone"], "xy": g["xy"]}
+            src.append({"t": "quest", "name": col(ko, 1) or col(qq, 1),
+                        "zone": ZONES.get(zone, "") if zone > 0 else "", "side": side,
+                        "qlvl": col(qq, 5), "rlvl": col(qq, 4), "giver": giver,
+                        "text": " ".join(t for t in text if isinstance(t, str))[:300]})
         od = col(it, 3) or []
         if isinstance(od, dict):
             od = list(od.values())

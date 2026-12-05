@@ -299,6 +299,8 @@ def advise(api, ch, pool):
         best = sorted([c for c in cands.get(slot, []) if c["id"] not in owned], key=lambda c: -c["score"])
         seen, picks = set(), []
         for c in best:
+            if not c.get("name"):
+                continue
             key = json.dumps(c["stats"], sort_keys=True)
             if c["name"] in seen or key in seen:
                 continue
@@ -306,7 +308,7 @@ def advise(api, ch, pool):
             gain = c["score"] - worst["score"]
             picks.append({**c, "gain": round(gain, 1), "where": where(c["id"], ch["faction"], c["name"]),
                           "url": f"https://www.wowhead.com/forever/ko/item={c['id']}"})
-            if len(picks) == 3:
+            if len(picks) == 30:
                 break
         out.append({"slot": SLOT_KO.get(slot.replace("weapon1h", "weapon").replace("weapon2h", "weapon"), slot),
                     "key": slot, "now": worst, "have": have, "picks": picks, "pool": len(cands.get(slot, []))})

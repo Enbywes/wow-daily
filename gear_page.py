@@ -47,6 +47,10 @@ section h2{margin:0 0 4px;font-size:17px;display:flex;align-items:center;gap:8px
 .box div{display:flex;justify-content:space-between;gap:8px}
 .box .n{font-size:16px;font-weight:bold;text-decoration:none}
 .src{font-size:13px;color:var(--dim)}
+.srcbox{background:#101320;border:1px solid #3a3f55;border-radius:8px;padding:10px 12px;margin-top:8px;font-size:14px}
+.srcbox .sr{display:flex;gap:10px;padding:6px 0;border-top:1px solid #23273a}.srcbox .sr:first-of-type{border-top:0}
+.srcbox .si{font-size:20px;line-height:1.2}.srcbox .st{font-size:12px;color:var(--gold);font-weight:bold}
+.srcbox .sd{font-size:13px;color:var(--dim);margin-top:2px}.srcbox .dim,.dim{color:var(--dim)}
 .src a{color:#7fb7ff}
 .empty{color:var(--dim);font-size:13px}
 footer{color:var(--dim);font-size:12px;margin:20px 0 8px}
@@ -77,6 +81,90 @@ def tip_html(pv, icon, level, url):
 def where_html(p):
     w = p.get("where") or "자료 없음"
     return f'<div class="src">구하는 곳: {html.escape(w)} · <a href="{html.escape(p["url"])}" target="_blank" rel="noopener">Wowhead</a></div>'
+
+
+WNAME = {"SPELL_POWER": "주문력", "SPELL_DAMAGE_DONE": "주문 피해", "BONUS_STAT_SHADOW_DAMAGE_DONE": "암흑 주문 피해",
+         "BONUS_STAT_FIRE_DAMAGE_DONE": "화염 주문 피해", "BONUS_STAT_NATURE_DAMAGE_DONE": "자연 주문 피해",
+         "BONUS_STAT_ARCANE_DAMAGE_DONE": "비전 주문 피해", "INTELLECT": "지능", "STAMINA": "체력", "SPIRIT": "정신력",
+         "MANA_REGENERATION": "5초당 마나 회복", "spell_hit": "주문 적중 1%", "spell_crit": "주문 치명타 1%",
+         "rdps": "원거리 무기 초당 공격력", "dps": "근접 무기 초당 공격력", "STRENGTH": "힘", "AGILITY": "민첩",
+         "ATTACK_POWER": "전투력", "RANGED_ATTACK_POWER": "원거리 전투력", "armor": "방어도", "hit": "적중 1%",
+         "crit": "치명타 1%", "DEFENSE_SKILL_RATING": "방어 숙련"}
+WNOTE = {"WARLOCK": "흑마법사는 암흑 주문 피해가 가장 중요해요. 지능은 마나, 체력은 생명력 전환과 생존에 쓰여서 렙업 중에도 꽤 쳐 줘요.",
+         "DRUID_feral": "야성(표범·곰)은 힘과 민첩이 똑같이 중요해요. 변신 중엔 무기 공격력이 안 쓰여서 0이에요.",
+         "DRUID": "조화·회복은 주문력과 지능이 중심이에요.",
+         "HUNTER": "사냥꾼은 원거리 무기 공격력이 피해 대부분이라 가장 크게 쳐요. 민첩이 주 능력치고 힘은 안 써요.",
+         "WARRIOR": "전사는 무기 공격력이 렙업 속도를 정해요. 힘이 주 능력치고 체력·방어도로 버텨요."}
+
+
+def weights_html(c):
+    import gear_advice as ga
+    w = ga.weights_for(c["cls"], c.get("spec"))
+    key = next((k for k, v in ga.WEIGHTS.items() if v is w), c["cls"])
+    # 1%짜리(적중·치명타)는 다른 능력치와 단위가 달라 막대 길이에서 뺀다
+    top = max((v for k, v in w.items() if not k.endswith(("hit", "crit"))), default=1) or 1
+    rows = ""
+    for k, v in sorted(w.items(), key=lambda kv: -kv[1]):
+        pct = 100 if k.endswith(("hit", "crit")) else min(100, v / top * 100)
+        rows += (f'<tr><td>{html.escape(WNAME.get(k, k))}</td><td style="width:44px;text-align:right">{v:g}</td>'
+                 f'<td style="width:45%"><div class="bar" style="width:{pct:.0f}%"></div></td></tr>')
+    return (f'<details class="wt"><summary>⚖️ 가중치 보기 · {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} 점수 기준</summary>'
+            f'<p class="note">아이템 점수 = 능력치 × 가중치를 모두 더한 값이에요. 예: 지능 +6이면 6 × {w.get("INTELLECT", 0):g}점.</p>'
+            f'<table>{rows}</table><p class="note">{html.escape(WNOTE.get(key, ""))} 적중·치명타는 1%당 점수예요.</p></details>')
+
+
+def _xy(x):
+    return f" ({x[0]}, {x[1]})" if x else ""
+
+
+def source_detail(iid, name, faction="HORDE", where=""):
+    """구하는 곳 자세히 (QuestieDB 자료). 아이템 하나의 HTML 상자."""
+    from gear_advice import SOURCES, RECIPES
+    side = "H" if faction == "HORDE" else "A"
+    e = lambda x: html.escape(str(x or ""))
+    rows = []
+    craft = RECIPES.get(name) or (where.split(" / ")[0][4:] if where.startswith("제작: ") else None)
+    if craft:
+        rows.append(("🔨", "제작", f"<b>{e(craft)}</b>으로 만들어요", "전문기술 탭에서 재료와 도안 구하는 곳을 볼 수 있어요"))
+    for s in SOURCES.get(str(iid), []):
+        if s.get("side") and side not in s["side"]:
+            continue
+        z = s.get("zone") or ""
+        lv = f' · {s["lvl"]}레벨' if s.get("lvl") else ""
+        if s["t"] == "drop":
+            if s.get("dungeon"):
+                who = "보스" if s.get("boss") and not s.get("rare") else "몬스터"
+                rows.append(("🏰", "던전 드롭", f"<b>{e(z)}</b>", f"{who} <b>{e(s['name'])}</b>{lv}"))
+            elif s.get("rare"):
+                rows.append(("⭐", "희귀 몹", f"<b>{e(s['name'])}</b>{lv}", f"{e(z)}{_xy(s.get('xy'))}"))
+            else:
+                rows.append(("🗡️", "필드 몬스터", f"<b>{e(s['name'])}</b>{lv}", f"{e(z)}{_xy(s.get('xy'))}"))
+        elif s["t"] == "world":
+            rows.append(("🎲", "던전 드롭(여러 몹)" if s.get("dungeon") else "필드 드롭(여러 몹)",
+                         f"{s.get('n', '')}종류 몹이 떨궈요", e(z)))
+        elif s["t"] == "vendor":
+            rows.append(("🛒", "상인", f"<b>{e(s['name'])}</b>", f"{e(z)}{_xy(s.get('xy'))}"))
+        elif s["t"] == "quest":
+            g = s.get("giver") or {}
+            lv = []
+            if s.get("qlvl"):
+                lv.append(f'퀘스트 {s["qlvl"]}레벨')
+            if s.get("rlvl"):
+                lv.append(f'{s["rlvl"]}레벨부터')
+            sub = []
+            if g:
+                sub.append(f'주는 사람: <b>{e(g["name"])}</b> · {e(g.get("zone") or z)}{_xy(g.get("xy"))}')
+            if s.get("text"):
+                sub.append(f'할 일: {e(s["text"])}')
+            rows.append(("📜", "퀘스트 보상", (f'「<b>{e(s["name"])}</b>」' if s.get("name") else "이름 모를 퀘스트") + (f' <span class="dim">({", ".join(lv)})</span>' if lv else ""),
+                         "<br>".join(sub)))
+        elif s["t"] == "object":
+            rows.append(("📦", "보물상자·채집물", "필드에서 열거나 캐서 얻어요", ""))
+    if not rows:
+        return '<div class="srcbox"><p class="lab">구하는 곳</p><div class="dim">자료 없음 (포에버 새 아이템일 수 있어요)</div></div>'
+    body = "".join(f'<div class="sr"><span class="si">{i}</span><div><div class="st">{e(t)}</div><div>{a}</div>'
+                   + (f'<div class="sd">{b}</div>' if b else "") + "</div></div>" for i, t, a, b in rows[:4])
+    return f'<div class="srcbox"><p class="lab">구하는 곳</p>{body}</div>'
 
 
 LEFT = [("head", "머리"), ("neck", "목"), ("shoulder", "어깨"), ("back", "등"), ("chest", "가슴"), ("wrist", "손목")]
@@ -113,6 +201,11 @@ DOLL_CSS = """
 .ranks button.on{border-color:var(--gold)}
 .ranks b{font-size:12px;color:var(--gold);display:block}
 .ranks .better{color:var(--up);font-size:12px}
+.ranks button.sm{padding:6px 10px}.ranks button.sm .w{display:none}
+.more{margin:8px 0 4px;background:none;border:1px dashed var(--edge);color:var(--txt);border-radius:8px;padding:7px 14px;cursor:pointer;font-size:14px}
+.wt{margin-top:14px;background:var(--panel);border-radius:10px;padding:10px 14px}.wt summary{cursor:pointer;font-weight:bold}
+.wt table{width:100%;border-collapse:collapse;margin-top:8px;font-size:14px}.wt td{padding:4px 6px;border-top:1px solid #2a2d38}
+.wt .bar{height:8px;background:var(--gold);border-radius:4px}.wt .note{color:var(--dim);font-size:13px;margin:8px 0 0}
 .ranks .w{display:block;font-size:12px;color:var(--dim);margin-top:3px}
 .hint{font-size:12px;color:var(--dim)}
 .diff{margin:8px 0 6px 56px;background:#0b0c14;border:1px solid #2c2f3b;border-radius:6px;padding:6px 10px;font-size:14px}
@@ -122,19 +215,20 @@ DOLL_CSS = """
 
 JS = """
 const D=JSON.parse(document.getElementById('d').textContent);
-let cur=null;
-function show(k){cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
+let cur=null,N=3;
+function show(k,keep){if(k!==cur)N=3;cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
  const s=D[k];const el=document.getElementById('cmp');const p=s.picks;
  let r='<h2>'+s.label+'</h2>'+(s.urgent?'<div class="urgbar">⚠ 빨리 교체하세요 · '+s.urgent+'</div>':'');
- if(p.length){r+='<div class="ranks">'+p.map((x,i)=>'<button data-i="'+i+'" onmouseenter="pick('+i+')" onclick="pick('+i+')"><b>'+(i+1)+'위</b><span style="color:'+x.qc+'">'+x.name+'</span>'+(x.better?' <span class="better">▲ 더 좋아요</span>':'')+'<span class="w">'+x.where+'</span></button>').join('')+'</div>';}
+ if(p.length){r+='<div class="ranks">'+p.slice(0,N).map((x,i)=>'<button class="'+(i>=3?'sm':'')+'" data-i="'+i+'" onmouseenter="pick('+i+')" onclick="pick('+i+')"><b>'+(i+1)+'위</b><span style="color:'+x.qc+'">'+x.name+'</span>'+(x.better?' <span class="better">▲ 더 좋아요</span>':'')+'<span class="w">'+x.where+'</span></button>').join('')+'</div>';
+  if(p.length>N) r+='<button class="more" onclick="N=Math.min(N+10,30);show(cur,1)">+ 더 보기 ('+(N+1)+'~'+Math.min(N+10,p.length)+'위)</button>';}
  else r+='<p class="hint">비교할 후보가 없어요.</p>';
  r+='<div class="pair"><div><p class="lab">지금 낀 것</p>'+(s.cur?s.cur.html:'<p class="hint">비어 있어요</p>')+'</div><div id="pp"></div></div>';
- el.innerHTML=r; if(p.length) pick(0);
- if(window.innerWidth<=860 && show.ready) el.scrollIntoView({behavior:'smooth'});
+ const sel=keep?(show.sel||0):0; el.innerHTML=r; if(p.length) pick(sel);
+ if(!keep && window.innerWidth<=860 && show.ready) el.scrollIntoView({behavior:'smooth'});
 }
-function pick(i){const x=D[cur].picks[i];
+function pick(i){const x=D[cur].picks[i];show.sel=i;
  document.querySelectorAll('.ranks button').forEach(b=>b.classList.toggle('on',+b.dataset.i===i));
- document.getElementById('pp').innerHTML='<p class="lab">'+(i+1)+'위 추천</p>'+x.html+x.diff+'<div class="src">구하는 곳: '+x.where+' · <a href="'+x.url+'" target="_blank" rel="noopener">Wowhead</a></div>';}
+ document.getElementById('pp').innerHTML='<p class="lab">'+(i+1)+'위 추천</p>'+x.html+x.diff+x.detail+'<div class="src"><a href="'+x.url+'" target="_blank" rel="noopener">Wowhead에서 보기</a></div>';}
 const first=document.querySelector('.slot .urg')||document.querySelector('.slot .up');
 show(first?first.parentNode.dataset.k:document.querySelector('.slot').dataset.k); show.ready=1;
 """
@@ -184,12 +278,13 @@ def char_page(c, all_chars, updated):
             data[gk] = {"label": label, "cur": None, "picks": []}
             continue
         picks = []
-        for p in (a["picks"] if a else [])[:3]:
+        for p in (a["picks"] if a else [])[:30]:
             picks.append({"name": html.escape(p["name"]), "qc": QCSS.get(p.get("q"), "#fff"),
                           "html": tip_html(p["pv"], p.get("icon"), p.get("level"), p["url"]),
                           "where": html.escape(p.get("where") or "자료 없음"),
                           "url": html.escape(p["url"]), "better": p["score"] > h["score"],
-                          "diff": diff_html(stat_diff(p["pv"], h["pv"]))})
+                          "diff": diff_html(stat_diff(p["pv"], h["pv"])),
+                          "detail": source_detail(p["id"], p["name"], c.get("faction", "HORDE"), p.get("where") or "")})
         q = ((h["pv"].get("quality") or {}).get("type"))
         data[gk] = {"label": f'{label} · {html.escape(h["name"])}',
                     "cur": {"html": tip_html(h["pv"], h.get("icon"), None, h["url"])}, "picks": picks}
@@ -217,7 +312,7 @@ def char_page(c, all_chars, updated):
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
 <header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} · {updated} 기준</p></header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
-<div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p></div>
+<div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p>{weights_html(c)}</div>
 <div id="cmp" class="cmp"></div></div>
 <script type="application/json" id="d">{blob}</script><script>{JS}</script>
 {FOOT}
