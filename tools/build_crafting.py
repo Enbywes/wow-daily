@@ -172,7 +172,7 @@ def main():
         ilvl_below = sum(1 for x in others if x["level"] < it["level"]) / len(others) if others else 0
         st = ga.stats_of(it.get("preview_item") or {})
         cls_rank = {}
-        for cls, w in ga.WEIGHTS.items():
+        for cls, w in ga.WEIGHTS_CRAFT.items():
             if not usable_by(it, cls):
                 continue
             me = ga.score(st, w)

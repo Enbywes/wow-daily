@@ -1,5 +1,16 @@
 # 능력치 가중치 비교 (2026-12-05 조사)
 
+**기준(2026-12-05 갱신): WoWSims 포에버 시뮬레이터(github.com/wowsims/forever, MIT) 기본 EP 값.**
+포에버 시뮬레이터에 기본값이 있는 특성: 조화·야성(표범·곰) 드루이드, 사냥꾼, 징벌 성기사, 암흑·수양·신성 사제, 도적 3특성,
+정기·고양 주술사, 무기·분노·방어 전사. 없는 특성(마법사, 흑마법사, 회복 드루이드, 신성·보호 성기사, 복원 주술사)은
+WoWSims classic·sod 값과 가이드 순서로 맞춤. 27개 특성 전부 gear_advice.py WEIGHTS 에 있음.
+포에버 장비의 등급 능력치(적중도·치명타·가속·숙련·방어구 관통·주문 관통)는 1점당 값이에요.
+
+포에버 시뮬레이터에서 눈에 띄는 점: 암흑 사제·정기 주술사는 주문 관통을 크게(2.49, 1.81), 사냥꾼은 지능을 꽤(0.81),
+고양 주술사는 지능을 힘만큼, 방어 전사는 숙련(1.8)과 방패 피해 방어량(0.7)을 방어 숙련(0.36)보다 크게 쳐요.
+
+## 이전 조사 (classic 기준)
+
 아이템 점수 = 능력치 × 가중치의 합. 표의 값은 주 능력치를 1로 맞춘 값이에요(적중·치명타·회피 등 % 능력치는 1%당).
 
 | 특성 | 다른 곳들이 많이 쳐 주는 것 | 거의 안 쳐 주는 것 | 우리 값 (주요) |
@@ -23,6 +34,6 @@
 - 고통은 지속 피해가 치명타가 안 터져 파괴보다 치명타를 낮게.
 - 저항력은 전부 0점(특정 레이드 장비라 렙업 순위엔 넣지 않음).
 
-링크: https://github.com/wowsims/classic · https://github.com/wowsims/sod · https://github.com/ps-wow/Pawn_Sniper ·
+링크: https://github.com/wowsims/forever · https://github.com/wowsims/classic · https://github.com/wowsims/sod · https://github.com/ps-wow/Pawn_Sniper ·
 https://www.wowhead.com/forever/guide/classes/hunter/beast-mastery/stat-priority-pve-dps ·
 https://www.icy-veins.com/wow-classic/affliction-warlock-dps-season-of-discovery-pve-stat-priority

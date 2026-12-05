@@ -86,25 +86,45 @@ def where_html(p):
 WNAME = {"SPELL_POWER": "주문력", "SPELL_DAMAGE_DONE": "주문 피해", "BONUS_STAT_SHADOW_DAMAGE_DONE": "암흑 주문 피해",
          "BONUS_STAT_FIRE_DAMAGE_DONE": "화염 주문 피해", "BONUS_STAT_NATURE_DAMAGE_DONE": "자연 주문 피해",
          "BONUS_STAT_ARCANE_DAMAGE_DONE": "비전 주문 피해", "INTELLECT": "지능", "STAMINA": "체력", "SPIRIT": "정신력",
-         "MANA_REGENERATION": "5초당 마나 회복", "spell_hit": "주문 적중 1%", "spell_crit": "주문 치명타 1%",
+         "MANA_REGENERATION": "5초당 마나 회복", "spell_hit": "주문 적중 1% (효과)", "spell_crit": "주문 치명타 1% (효과)",
          "rdps": "원거리 무기 초당 공격력", "dps": "근접 무기 초당 공격력", "STRENGTH": "힘", "AGILITY": "민첩",
-         "ATTACK_POWER": "전투력", "RANGED_ATTACK_POWER": "원거리 전투력", "armor": "방어도", "hit": "적중 1%",
-         "crit": "치명타 1%", "DEFENSE_SKILL_RATING": "방어 숙련", "SPELL_HEALING_DONE": "주문 치유", "spell_haste": "시전 속도 1%",
+         "ATTACK_POWER": "전투력", "RANGED_ATTACK_POWER": "원거리 전투력", "armor": "방어도", "hit": "적중 1% (효과)",
+         "crit": "치명타 1% (효과)", "DEFENSE_SKILL_RATING": "방어 숙련", "SPELL_HEALING_DONE": "주문 치유", "spell_haste": "시전 속도 1%", "HIT_RATING": "적중도 (1점)", "CRIT_RATING": "치명타 및 극대화 (1점)",
+         "HASTE_RATING": "가속 (1점)", "EXPERTISE_RATING": "숙련 (1점)", "ARMOR_PENETRATION_RATING": "방어구 관통 (1점)",
+         "SPELL_PENETRATION": "주문 관통", "DODGE_RATING": "회피 (1점)", "PARRY_RATING": "무기 막기 (1점)",
+         "BLOCK_VALUE": "방패 피해 방어량", "BONUS_STAT_HOLY_DAMAGE_DONE": "신성 주문 피해",
+         "BONUS_STAT_FROST_DAMAGE_DONE": "냉기 주문 피해", "HEALTH_REGEN": "5초당 생명력",
          "haste": "공격 속도 1%", "block": "방패 막기 1%", "block_value": "방패 피해 방어량", "dodge": "회피 1%",
          "parry": "무기 막기 1%"}
 WNOTE = {
-    "WARLOCK_affliction": "고통은 암흑 주문만 써서 암흑 공격력이 핵심이고 화염 공격력은 0점이에요. 지속 피해는 치명타가 안 터져서 치명타는 낮게, 적중은 높게 봐요. 생명력 전환이 있어 정신력은 거의 안 쳐 주고, 렙업 중 버티라고 체력을 조금 쳐 줘요.",
-    "WARLOCK_demonology": "악마는 암흑 화살 위주라 암흑 공격력이 핵심, 화염은 0점이에요. 악마 수호로 체력이 늘어서 체력을 조금 더 쳐 줘요.",
-    "WARLOCK_destruction": "파괴는 화염 주문과 암흑 화살을 같이 써서 화염 1, 암흑 0.8이에요. 극대화를 조금 더 쳐 줘요.",
-    "DRUID_feral": "야성 표범은 힘과 민첩이 똑같이 중요하고(시뮬레이터 값도 거의 같음) 치명타·적중을 높게 봐요. 변신 중엔 무기 공격력과 주문력이 안 쓰여서 0점이에요.",
-    "DRUID_balance": "조화는 주문 공격력과 자연·비전 공격력이 중심이에요. 치유량은 0점이에요.",
-    "DRUID_restoration": "회복은 치유량이 전부고, 마나가 오래가야 해서 지능·정신력·마나 회복을 크게 쳐 줘요.",
-    "HUNTER_beast-mastery": "야수 사냥꾼은 민첩이 주 능력치고 원거리 무기 공격력을 크게 쳐요. 포에버에선 펫이 치명타를 물려받아 치명타를 높게 봐요. 힘은 거의 안 써요.",
-    "HUNTER_marksmanship": "사격은 야수와 거의 같고 치명타를 조금 더 쳐 줘요.",
-    "HUNTER_survival": "생존은 민첩을 더 쳐 줘요.",
-    "WARRIOR_protection": "방어 전사는 체력을 기준(1)으로, 방어 숙련·민첩·회피·무기 막기를 크게 쳐요. 방패 막기와 방패 피해 방어량은 중간, 힘은 위협용으로 조금이에요. 주무기 공격력은 위협 수준을 정해서 꽤 쳐 줘요. 저항력은 특정 레이드용이라 0점이에요.",
-    "WARRIOR_arms": "무기 전사는 무기 공격력과 힘이 피해를 정해요.",
-    "WARRIOR_fury": "분노 전사는 힘과 적중이 중요해요.",
+    "WARLOCK_affliction": "고통은 암흑 주문만 써서 암흑 공격력이 핵심, 화염은 0점이에요. 지속 피해라 치명타는 낮게, 적중은 높게 봐요. 생명력 전환이 있어 정신력은 거의 안 쳐 줘요.",
+    "WARLOCK_demonology": "악마는 암흑 화살 위주라 암흑이 핵심이고 화염은 조금만 쳐요. 악마 수호로 체력을 조금 더 쳐 줘요.",
+    "WARLOCK_destruction": "파괴는 화염 1, 암흑 0.9로 둘 다 써요. 치명타를 더 쳐 줘요.",
+    "DRUID_feral": "야성 표범은 민첩이 기준이고 힘이 거의 같아요(0.88). 숙련·적중·치명타가 커요. 변신 중엔 무기 공격력과 주문력이 안 쓰여서 0점이에요.",
+    "DRUID_bear": "곰은 체력이 기준이고 숙련·적중·방어도를 크게 쳐요.",
+    "DRUID_balance": "조화는 주문 공격력이 기준이고 적중·가속이 커요. 비전이 자연보다 조금 더 중요해요.",
+    "DRUID_restoration": "회복은 치유량이 전부고, 마나 오래 가는 지능·정신력·마나 회복을 쳐 줘요.",
+    "HUNTER_beast-mastery": "사냥꾼은 민첩이 기준이고 원거리 무기 공격력을 가장 크게 쳐요. 포에버 시뮬레이터는 지능(마나)도 꽤 높게 봐요(0.81). 렙업 중 천 장비가 위로 올라오지 않게 0.5로 낮췄어요. 힘은 안 써요.",
+    "HUNTER_marksmanship": "사격은 야수와 같은 원거리 기준이에요.",
+    "HUNTER_survival": "생존은 근접도 섞어 써서 근접 무기와 힘·숙련을 조금 쳐 줘요.",
+    "WARRIOR_protection": "포에버 방어 전사는 체력이 기준이고 숙련(위협 수준)과 방패 피해 방어량을 크게 쳐요. 힘·민첩은 중간, 방어·회피·무기 막기 등급은 1점당으로는 작아요. 저항력은 0점이에요.",
+    "WARRIOR_arms": "무기 전사는 힘이 기준이고 양손 무기 공격력과 적중을 크게 쳐요.",
+    "WARRIOR_fury": "분노 전사는 힘이 기준이고 무기 공격력·숙련·치명타를 크게 쳐요.",
+    "PALADIN_holy": "신성 성기사는 치유량과 지능·극대화를 쳐 줘요.",
+    "PALADIN_protection": "보호 성기사는 체력이 기준이고 숙련·방패 피해 방어량·주문력(신성 위협)을 쳐 줘요.",
+    "PALADIN_retribution": "징벌은 힘이 기준이고 무기 공격력·적중·숙련이 커요. 포에버에선 주문 공격력과 지능도 꽤 쳐 줘요.",
+    "ROGUE_assassination": "암살 도적은 민첩이 기준이고 적중·숙련·치명타가 커요.",
+    "ROGUE_combat": "전투 도적은 민첩이 기준이고 주무기 공격력·적중·숙련이 커요.",
+    "ROGUE_subtlety": "잠행 도적은 민첩이 기준이고 주무기 공격력·숙련을 쳐 줘요.",
+    "PRIEST_shadow": "암흑 사제는 주문 공격력·암흑이 기준이고, 포에버에선 주문 관통을 아주 높게(2.49) 쳐요.",
+    "PRIEST_discipline": "수양 사제는 치유량과 극대화를 쳐 줘요.",
+    "PRIEST_holy": "신성 사제는 치유량과 가속·마나 회복을 쳐 줘요.",
+    "SHAMAN_elemental": "정기 주술사는 주문 공격력이 기준이고 주문 관통·가속·적중이 커요. 자연이 화염보다 중요해요.",
+    "SHAMAN_enhancement": "고양 주술사는 힘이 기준이고 무기 공격력·적중·숙련이 커요. 포에버에선 지능도 힘만큼 쳐 줘요.",
+    "SHAMAN_restoration": "복원 주술사는 치유량과 마나 회복을 쳐 줘요.",
+    "MAGE_arcane": "비전 마법사는 비전 공격력과 지능을 쳐 주고, 다른 계열은 0점이에요.",
+    "MAGE_fire": "화염 마법사는 화염 공격력과 극대화를 쳐 주고, 다른 계열은 0점이에요.",
+    "MAGE_frost": "냉기 마법사는 냉기 공격력을 쳐 주고, 다른 계열은 0점이에요.",
 }
 
 
@@ -123,7 +143,7 @@ def weights_html(c):
                  f'<td style="width:45%"><div class="bar" style="width:{pct:.0f}%"></div></td></tr>')
     return (f'<details class="wt"><summary>⚖️ 가중치 보기 · {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} 점수 기준</summary>'
             f'<p class="note">아이템 점수 = 능력치 × 가중치를 모두 더한 값이에요. 예: {html.escape(WNAME.get(exk, exk))} +6이면 6 × {w.get(exk, 0):g} = {6 * w.get(exk, 0):g}점.</p>'
-            f'<table>{rows}</table><p class="note">{html.escape(WNOTE.get(key, ""))} 적중·치명타·회피처럼 %로 붙는 능력치는 1%당 점수예요. 기준은 WoWSims 시뮬레이터 값을 바탕으로 맞췄어요.</p></details>')
+            f'<table>{rows}</table><p class="note">{html.escape(WNOTE.get(key, ""))} (1점)은 포에버 장비의 등급 능력치 1점당, (효과)는 옛 장비의 착용 효과 1%당 점수예요. 기준은 WoWSims 포에버 시뮬레이터 값이에요.</p></details>')
 
 
 def _xy(x):
