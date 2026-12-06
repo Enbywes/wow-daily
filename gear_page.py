@@ -89,6 +89,14 @@ def avg_ilvl_html(c):
     return f' · <span class="ilvl">🎒 평균 아이템 레벨 <b>{v:.1f}</b></span>' if v else ""
 
 
+def talent_link(c):
+    import talent_page as tp
+    if not tp.has_talents(c):
+        return ""
+    return (f'<p style="margin:6px 0 0"><a style="color:var(--gold);font-size:14px" '
+            f'href="{urllib.parse.quote(tp.talent_page_name(c["slug"]))}">🌳 특성 보기</a></p>')
+
+
 def where_html(p):
     w = p.get("where") or "자료 없음"
     return f'<div class="src">구하는 곳: {html.escape(w)} · <a href="{html.escape(p["url"])}" target="_blank" rel="noopener">Wowhead</a></div>'
@@ -411,7 +419,7 @@ def char_page(c, all_chars, updated):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>
 <style>{CSS}{DOLL_CSS}{TABS_CSS}</style></head><body><main>
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
-<header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}{avg_ilvl_html(c)} · {updated} 기준</p></header>
+<header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}{avg_ilvl_html(c)} · {updated} 기준</p>{talent_link(c)}</header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
 <div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위, <b style="color:var(--gold)">BiS</b> 표시는 지금 레벨에서 최고 아이템을 낀 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p>{weights_html(c)}</div>
 <div id="cmp" class="cmp"></div></div>
@@ -464,9 +472,14 @@ def write_site(result):
             if crop_render(c["render"], os.path.join(SITE, name)):
                 c["render"] = urllib.parse.quote(name)
     updated = dt.datetime.now(KST).strftime("%-m월 %-d일 %H:%M")
+    import talent_page as tp
     for c in result:
         with open(os.path.join(SITE, page_name(c["slug"])), "w", encoding="utf-8") as f:
             f.write(char_page(c, result, updated))
+        if tp.has_talents(c):
+            with open(os.path.join(SITE, tp.talent_page_name(c["slug"])), "w", encoding="utf-8") as f:
+                f.write(tp.talent_page(c, result, updated, CSS + TABS_CSS, FOOT,
+                                       tabs("gear") if os.path.exists(CRAFT_PATH) else "", page_name))
     links = "".join(f'<a href="{urllib.parse.quote(page_name(c["slug"]))}"><b>{html.escape(c["name"])}</b><br>'
                     f'<span class="src">{c["level"]}레벨 {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}'
                     + (f' · 평균 템렙 {avg_ilvl(c):.1f}' if avg_ilvl(c) else "") + ' · '

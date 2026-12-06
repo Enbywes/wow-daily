@@ -280,6 +280,9 @@ def fetch_profile(slug):
             "cls": c["class"]["enum"], "cls_ko": c["class"]["name"], "spec": main.get("id", ""),
             "spec_ko": main.get("name", ""), "faction": c["faction"]["enum"], "gear": c.get("gear") or {},
             "race_ko": (c.get("race") or {}).get("name", ""),
+            "talent_specs": [{"name": s.get("name"), "icon": s.get("icon"), "points": s.get("spentPoints", 0),
+                              "talents": [{"id": t.get("id"), "rank": t.get("rank", 0)} for t in s.get("talents") or []]}
+                             for s in specs],
             "render": (((c.get("render") or {}).get("foreground") or {}).get("url")
                        or ((c.get("media") or {}).get("main-raw") or {}).get("url")),
             "bg": ((c.get("render") or {}).get("background") or {}).get("url")}
@@ -616,7 +619,7 @@ def run(api=None):
     result = []
     for ch in chars:
         ch_pool = [it for it in pool.values() if (it.get("required_level") or 1) >= ch["level"] - 8]
-        result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction", "race_ko", "render", "bg")} |
+        result.append({k: ch[k] for k in ("slug", "name", "level", "cls", "cls_ko", "spec", "spec_ko", "faction", "race_ko", "render", "bg", "talent_specs")} |
                       {"advice": advise(api, ch, ch_pool)})
     # 지금 낀 아이템의 착용 레벨·아이템 레벨 (교체 권고에 씀)
     worn = sorted({h["id"] for c in result for a in c["advice"] for h in a["have"]})
