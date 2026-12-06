@@ -267,6 +267,9 @@ DOLL_CSS = """
 .slot:has(.urg){box-shadow:0 0 0 2px #ff3b30,0 0 12px #ff3b30aa}
 @keyframes pulse{50%{transform:scale(1.25)}}
 @media (prefers-reduced-motion:reduce){.slot .up.urg{animation:none}}
+.slot .up.bis{background:var(--gold);color:#000;font-size:10px;padding:1px 5px}
+.slot:has(.bis){box-shadow:0 0 0 2px var(--gold),0 0 12px #ffd100aa}
+.bisbar{background:#2e2608;border:1px solid var(--gold);color:#ffe27a;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-weight:bold}
 .urgbar{background:#3a1010;border:1px solid #ff3b30;color:#ffb3ad;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-weight:bold}
 .bottom{display:flex;gap:10px;justify-content:center;margin-top:10px}
 .wrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;align-items:start}
@@ -297,7 +300,7 @@ const D=JSON.parse(document.getElementById('d').textContent);
 let cur=null,N=3;
 function show(k,keep){if(k!==cur)N=3;cur=k;document.querySelectorAll('.slot').forEach(b=>b.classList.toggle('on',b.dataset.k===k));
  const s=D[k];const el=document.getElementById('cmp');const p=s.picks;
- let r='<h2>'+s.label+'</h2>'+(s.urgent?'<div class="urgbar">⚠ 빨리 교체하세요 · '+s.urgent+'</div>':'');
+ let r='<h2>'+s.label+'</h2>'+(s.urgent?'<div class="urgbar">⚠ 빨리 교체하세요 · '+s.urgent+'</div>':'')+(s.bis?'<div class="bisbar">🏆 BiS · '+s.bis+'</div>':'');
  if(p.length){r+='<div class="ranks">'+p.slice(0,N).map((x,i)=>'<button class="'+(i>=3?'sm':'')+'" data-i="'+i+'" onmouseenter="pick('+i+')" onclick="pick('+i+')"><b>'+(i+1)+'위</b><span style="color:'+x.qc+'">'+x.name+'</span>'+(x.better?' <span class="better">▲ 더 좋아요</span>':'')+'<span class="w">'+x.where+'</span></button>').join('')+'</div>';
   if(p.length>N) r+='<button class="more" onclick="N=Math.min(N+10,30);show(cur,1)">+ 더 보기 ('+(N+1)+'~'+Math.min(N+10,p.length)+'위)</button>';}
  else r+='<p class="hint">비교할 후보가 없어요.</p>';
@@ -368,11 +371,17 @@ def char_page(c, all_chars, updated):
         data[gk] = {"label": f'{label} · {html.escape(h["name"])}',
                     "cur": {"html": tip_html(h["pv"], h.get("icon"), None, h["url"])}, "picks": picks}
         urg = h.get("urgent")
+        # BiS: 지금 레벨에서 구할 수 있는 후보 중 낀 것보다 점수 높은 게 없음
+        bis = (not urg and h.get("score", 0) > 0 and (a or {}).get("pool", 0) > 0
+               and not any(p["score"] > h["score"] for p in (a["picks"] if a else [])))
         if urg:
             up = f'<span class="up urg" title="빨리 교체: {html.escape(urg)}">!</span>'
+        elif bis:
+            up = '<span class="up bis" title="BiS: 지금 레벨 최고">BiS</span>'
         else:
             up = '<span class="up">▲</span>' if any(x["better"] for x in picks) else ""
         data[gk]["urgent"] = html.escape(urg) if urg else None
+        data[gk]["bis"] = f'지금 {c.get("level", "")}레벨에서 구할 수 있는 아이템 {a["pool"]}개 중 이 특성 점수 최고예요' if bis else None
         bg = f'background-image:url({html.escape(h["icon"])});' if h.get("icon") else ""
         buttons[gk] = (f'<button class="slot" data-k="{gk}" title="{label}" onclick="show(\'{gk}\')" '
                        f'style="{bg}border-color:{QCSS.get(q, "#444")}">{up}</button>')
@@ -391,7 +400,7 @@ def char_page(c, all_chars, updated):
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
 <header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} · {updated} 기준</p></header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
-<div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p>{weights_html(c)}</div>
+<div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위, <b style="color:var(--gold)">BiS</b> 표시는 지금 레벨에서 최고 아이템을 낀 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p>{weights_html(c)}</div>
 <div id="cmp" class="cmp"></div></div>
 <script type="application/json" id="d">{blob}</script><script>{JS}</script>
 {FOOT}
