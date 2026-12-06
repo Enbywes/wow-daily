@@ -359,6 +359,81 @@ def usable(it, ch):
 SOURCES_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "item_sources.json")
 SOURCES = json.load(open(SOURCES_PATH, encoding="utf-8")) if os.path.exists(SOURCES_PATH) else {}
 
+# WoWSims 포에버(github.com/wowsims/forever, MIT) 아이템 능력치. 만드는 법: tools/build_wowsims.py
+# 블리자드 자료에 빠진 능력치(예: 무기의 주문력)와 블리자드 API에 없는 포에버 아이템을 여기서 채운다.
+WS_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "wowsims_items.json")
+WS = json.load(open(WS_PATH, encoding="utf-8")) if os.path.exists(WS_PATH) else {}
+STAT_KO = {"STRENGTH": "힘", "AGILITY": "민첩성", "STAMINA": "체력", "INTELLECT": "지능", "SPIRIT": "정신력",
+           "SPELL_POWER": "주문력", "SPELL_DAMAGE_DONE": "주문 공격력", "SPELL_HEALING_DONE": "주문 치유",
+           "BONUS_STAT_SHADOW_DAMAGE_DONE": "암흑 공격력", "BONUS_STAT_FIRE_DAMAGE_DONE": "화염 공격력",
+           "BONUS_STAT_FROST_DAMAGE_DONE": "냉기 공격력", "BONUS_STAT_ARCANE_DAMAGE_DONE": "비전 공격력",
+           "BONUS_STAT_NATURE_DAMAGE_DONE": "자연 공격력", "BONUS_STAT_HOLY_DAMAGE_DONE": "신성 공격력",
+           "ATTACK_POWER": "전투력", "RANGED_ATTACK_POWER": "원거리 전투력", "FERAL_ATTACK_POWER": "야성 전투력",
+           "HIT_RATING": "적중도", "CRIT_RATING": "치명타 및 극대화 등급", "HASTE_RATING": "가속 등급",
+           "ARMOR_PENETRATION_RATING": "방어구 관통력", "EXPERTISE_RATING": "숙련도", "DEFENSE_SKILL_RATING": "방어 숙련도",
+           "BLOCK_RATING": "방패 막기 등급", "BLOCK_VALUE": "방패 피해 방어량", "DODGE_RATING": "회피 등급",
+           "PARRY_RATING": "무기 막기 등급", "EXTRA_ARMOR": "추가 방어도", "MANA_REGENERATION": "5초당 마나 회복",
+           "SPELL_PENETRATION": "주문 관통력", "HEALTH": "생명력", "MANA": "마나",
+           "ARCANE_RESISTANCE": "비전 저항력", "FIRE_RESISTANCE": "화염 저항력", "FROST_RESISTANCE": "냉기 저항력",
+           "NATURE_RESISTANCE": "자연 저항력", "SHADOW_RESISTANCE": "암흑 저항력"}
+BASE_STATS = {"STRENGTH", "AGILITY", "STAMINA", "INTELLECT", "SPIRIT"}
+INV_KO = {"HEAD": "머리", "NECK": "목", "SHOULDER": "어깨", "CLOAK": "등", "CHEST": "가슴", "WRIST": "손목", "HAND": "손",
+          "WAIST": "허리", "LEGS": "다리", "FEET": "발", "FINGER": "손가락", "TRINKET": "장신구", "WEAPONMAINHAND": "주장비",
+          "WEAPONOFFHAND": "보조장비", "WEAPON": "한손", "TWOHWEAPON": "양손", "HOLDABLE": "보조장비", "SHIELD": "보조장비",
+          "RANGED": "원거리", "RANGEDRIGHT": "원거리", "THROWN": "투척", "RELIC": "유물"}
+SUB_KO = {(2, 0): "도끼", (2, 1): "도끼", (2, 2): "활", (2, 3): "총", (2, 4): "둔기", (2, 5): "둔기", (2, 6): "장창",
+          (2, 7): "도검", (2, 8): "도검", (2, 10): "지팡이", (2, 13): "장착 무기", (2, 15): "단검", (2, 16): "투척 무기",
+          (2, 18): "석궁", (2, 19): "마법봉", (4, 0): "기타", (4, 1): "천", (4, 2): "가죽", (4, 3): "사슬", (4, 4): "판금",
+          (4, 6): "방패", (4, 7): "성서", (4, 8): "우상", (4, 9): "토템"}
+QUALITY_KO = {"UNCOMMON": "고급", "RARE": "희귀", "EPIC": "영웅", "LEGENDARY": "전설"}
+
+
+def ws_stat(k, v):
+    v = int(v) if v == int(v) else v
+    return {"type": {"type": k, "name": STAT_KO.get(k, k)}, "value": v, "is_equip_bonus": k not in BASE_STATS,
+            "display": {"display_string": f"{STAT_KO.get(k, k)} +{v}"}, "_ws": True}
+
+
+def merge_ws(p, iid):
+    """블리자드 자료(p)에 빠진 능력치를 WoWSims 포에버 자료로 채운다. 채운 능력치 이름 목록을 돌려준다."""
+    e = WS.get(str(iid))
+    if not e:
+        return []
+    have = {(x.get("type") or {}).get("type") for x in p.get("stats") or []}
+    # 블리자드가 '주문 공격력+주문 치유'로 적었으면 같은 뜻의 '주문력'은 더하지 않는다
+    if "SPELL_DAMAGE_DONE" in have:
+        have.add("SPELL_POWER")
+    added = [k for k in e["stats"] if k not in have]
+    if added:
+        p["stats"] = list(p.get("stats") or []) + [ws_stat(k, e["stats"][k]) for k in added]
+    return added
+
+
+def ws_item(iid):
+    """블리자드 API에 없는 포에버 아이템을 WoWSims 자료로 블리자드 아이템 모양으로 만든다."""
+    e = WS[str(iid)]
+    q = {"type": e["q"], "name": QUALITY_KO.get(e["q"], "")}
+    inv = {"type": e["inv"], "name": INV_KO.get(e["inv"], "")}
+    sub = {"id": e["sub"], "name": SUB_KO.get((e["cls"], e["sub"]), "")}
+    p = {"name": e["n"], "quality": q, "inventory_type": inv, "item_subclass": sub,
+         "stats": [ws_stat(k, v) for k, v in e["stats"].items()], "_ws": True,
+         "requirements": {"level": {"value": e["rl"], "display_string": f"최소 요구 레벨 {e['rl']}"}}}
+    if e.get("armor"):
+        p["armor"] = {"value": e["armor"], "display": {"display_string": f"방어도 {e['armor']}"}}
+    if e.get("dmg"):
+        sp = e.get("speed") or 0
+        dps = (e["dmg"][0] + e["dmg"][1]) / 2 / sp if sp else 0
+        p["weapon"] = {"damage": {"display_string": f"공격력 {e['dmg'][0]} - {e['dmg'][1]}"},
+                       "attack_speed": {"display_string": f"속도 {sp:.2f}"},
+                       "dps": {"value": round(dps, 1), "display_string": f"(초당 공격력 {dps:.1f})"}}
+    if e.get("fac"):
+        p["requirements"]["faction"] = {"value": {"type": e["fac"]}}
+    if e.get("classes"):
+        p["requirements"]["playable_classes"] = {"links": [{"id": c} for c in e["classes"]]}
+    return {"id": int(iid), "name": e["n"], "required_level": e["rl"], "level": e.get("ilvl"), "is_equippable": True,
+            "quality": q, "item_class": {"id": e["cls"]}, "item_subclass": sub, "inventory_type": inv,
+            "preview_item": p, "_ws": True}
+
 
 RECIPES = {}  # 제작 아이템 이름 → 전문기술 (run() 에서 블리자드 API로 채움)
 
@@ -515,6 +590,11 @@ def run(api=None):
             print(f"{slug}: {e}", file=sys.stderr)
     if not chars:
         return []
+    # 전투정보실 장비 자료에 빠진 능력치(예: 무기의 주문력)를 WoWSims 포에버 자료로 채운다
+    for c in chars:
+        for g in c["gear"].values():
+            if isinstance(g, dict) and g.get("id"):
+                merge_ws(g, g["id"])
     lvl_min = max(1, min(c["level"] for c in chars) - 8)
     lvl_max = max(c["level"] for c in chars)
     pool = {}
@@ -526,6 +606,12 @@ def run(api=None):
     with ThreadPoolExecutor(8) as ex:
         fulls = dict(zip(ids, ex.map(api.item, ids)))
     pool = {i: f for i, f in fulls.items() if f}
+    for i, f in pool.items():
+        merge_ws(f.setdefault("preview_item", {}), i)
+    # 블리자드 API에 없는 포에버 아이템 (WoWSims 포에버 자료 + QuestieDB 포에버 한국어 이름)
+    for k, e in WS.items():
+        if int(k) not in pool and e.get("n") and lvl_min <= e["rl"] <= lvl_max and e["q"] not in ("POOR", "COMMON"):
+            pool[int(k)] = ws_item(k)
     print("후보 아이템", len(pool), file=sys.stderr)
     result = []
     for ch in chars:
@@ -541,7 +627,7 @@ def run(api=None):
             for h in a["have"]:
                 it = winfo.get(h["id"]) or {}
                 h["rl"] = it.get("required_level") or ((h["pv"].get("requirements") or {}).get("level") or {}).get("value")
-                h["ilvl"] = it.get("level")
+                h["ilvl"] = it.get("level") or (WS.get(str(h["id"])) or {}).get("ilvl")
                 h["urgent"] = urgent(h, a["picks"], c["level"])
     # 제작 아이템: 도안의 필요 평판 (블리자드 아이템 정보)
     craft = load_crafting()
