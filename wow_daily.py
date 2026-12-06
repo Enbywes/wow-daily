@@ -113,11 +113,47 @@ def fetch_character(slug):
 
 
 def item_levels(ids):
-    """API 키가 있으면 아이템 레벨을 구한다. 한 번 구한 값은 저장해 둔다."""
-    cid, sec = os.environ.get("BLIZZARD_CLIENT_ID"), os.environ.get("BLIZZARD_CLIENT_SECRET")
+    """아이템 레벨: WoWSims 포에버 자료 → 없으면 블리자드 포에버 API. 다른 버전 자료는 쓰지 않는다."""
     cache = json.loads(ILVL_CACHE.read_text()) if ILVL_CACHE.exists() else {}
-    if not cid or not sec:
-        return cache
+    if not cache.get("_forever_only"):
+        cache = {"_forever_only": 1}  # 예전에 옛 와우 자료로 채운 값은 버린다
+    ws_path = ROOT / "data" / "wowsims_items.json"
+    ws = json.loads(ws_path.read_text(encoding="utf-8")) if ws_path.exists() else {}
+    for i in ids:
+        lv = (ws.get(str(i)) or {}).get("ilvl")
+        if lv:
+            cache[str(i)] = lv
+    cid, sec = os.environ.get("BLIZZARD_CLIENT_ID"), os.environ.get("BLIZZARD_CLIENT_SECRET")
+    need = [i for i in ids if str(i) not in cache]
+    if need and cid and sec:
+        try:
+            import base64
+            req = urllib.request.Request(
+                "https://oauth.battle.net/token", data=b"grant_type=client_credentials",
+                headers={"Authorization": "Basic " + base64.b64encode(f"{cid}:{sec}".encode()).decode(), "User-Agent": UA})
+            token = json.loads(urllib.request.urlopen(req, timeout=30).read())["access_token"]
+            for i in need:
+                last = None
+                for ns in ("static-forever-kr", "static-forever-us"):
+                    region = ns.rsplit("-", 1)[1]
+                    try:
+                        j = json.loads(http_get(
+                            f"https://{region}.api.blizzard.com/data/wow/item/{i}?namespace={ns}&locale=ko_KR",
+                            {"Authorization": f"Bearer {token}"}))
+                        if j.get("level"):
+                            cache[str(i)] = j["level"]
+                            break
+                    except Exception as e:
+                        last = e
+                else:
+                    print(f"item {i}: 못 찾음 ({last})", file=sys.stderr)
+        except Exception as e:
+            print(f"아이템 레벨 조회 실패: {e}", file=sys.stderr)
+    try:
+        ILVL_CACHE.write_text(json.dumps(cache, ensure_ascii=False, indent=1))
+    except Exception:
+        pass
+    return cache
     need = [i for i in ids if str(i) not in cache]
     if need:
         try:

@@ -78,6 +78,17 @@ def tip_html(pv, icon, level, url):
     return f'<div class="tip">{img}<div class="box">{"".join(rows)}</div></div>'
 
 
+def avg_ilvl(c):
+    """낀 아이템(셔츠·휘장 빼고)의 평균 아이템 레벨. 아침 카드와 같은 기준."""
+    lv = [h["ilvl"] for a in c.get("advice", []) for h in a["have"] if h.get("ilvl")]
+    return sum(lv) / len(lv) if lv else None
+
+
+def avg_ilvl_html(c):
+    v = avg_ilvl(c)
+    return f' · <span class="ilvl">🎒 평균 아이템 레벨 <b>{v:.1f}</b></span>' if v else ""
+
+
 def where_html(p):
     w = p.get("where") or "자료 없음"
     return f'<div class="src">구하는 곳: {html.escape(w)} · <a href="{html.escape(p["url"])}" target="_blank" rel="noopener">Wowhead</a></div>'
@@ -270,6 +281,8 @@ DOLL_CSS = """
 .slot .up.bis{background:var(--gold);color:#000;font-size:10px;padding:1px 5px}
 .slot:has(.bis){box-shadow:0 0 0 2px var(--gold),0 0 12px #ffd100aa}
 .bisbar{background:#2e2608;border:1px solid var(--gold);color:#ffe27a;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-weight:bold}
+.ilvl{color:var(--gold)}
+.ilvl b{font-size:1.15em}
 .urgbar{background:#3a1010;border:1px solid #ff3b30;color:#ffb3ad;border-radius:8px;padding:8px 12px;margin:0 0 10px;font-weight:bold}
 .bottom{display:flex;gap:10px;justify-content:center;margin-top:10px}
 .wrap{display:grid;grid-template-columns:minmax(300px,420px) 1fr;gap:16px;align-items:start}
@@ -398,7 +411,7 @@ def char_page(c, all_chars, updated):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>
 <style>{CSS}{DOLL_CSS}{TABS_CSS}</style></head><body><main>
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
-<header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} · {updated} 기준</p></header>
+<header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}{avg_ilvl_html(c)} · {updated} 기준</p></header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
 <div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위, <b style="color:var(--gold)">BiS</b> 표시는 지금 레벨에서 최고 아이템을 낀 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p>{weights_html(c)}</div>
 <div id="cmp" class="cmp"></div></div>
@@ -455,7 +468,8 @@ def write_site(result):
         with open(os.path.join(SITE, page_name(c["slug"])), "w", encoding="utf-8") as f:
             f.write(char_page(c, result, updated))
     links = "".join(f'<a href="{urllib.parse.quote(page_name(c["slug"]))}"><b>{html.escape(c["name"])}</b><br>'
-                    f'<span class="src">{c["level"]}레벨 {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])} · '
+                    f'<span class="src">{c["level"]}레벨 {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}'
+                    + (f' · 평균 템렙 {avg_ilvl(c):.1f}' if avg_ilvl(c) else "") + ' · '
                     f'바꿀 만한 부위 {sum(1 for a in c["advice"] if any(p["score"] > a["now"]["score"] for p in a["picks"]))}곳</span></a>'
                     for c in result)
     with open(os.path.join(SITE, "index.html"), "w", encoding="utf-8") as f:
