@@ -399,7 +399,7 @@ def char_page(c, all_chars, updated):
 
 
 FOOT = """<footer>순위는 직업·특성별 능력치 가중치로 매긴 어림값이에요(제작·무작위 능력치 아이템은 빠질 수 있어요).
-아이템 정보: Blizzard Battle.net API · 구하는 곳: <a href="https://github.com/Questie/QuestieDB">QuestieDB</a> 포에버 자료(GPLv3) ·
+아이템 정보: Blizzard Battle.net API + <a href="https://github.com/wowsims/forever">WoWSims 포에버</a>(MIT) · 구하는 곳: <a href="https://github.com/Questie/QuestieDB">QuestieDB</a> 포에버 자료(GPLv3) ·
 아이템 링크: Wowhead</footer>"""
 
 
