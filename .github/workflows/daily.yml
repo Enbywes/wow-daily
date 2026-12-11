@@ -49,6 +49,9 @@ jobs:
       - name: 지역 가이드 페이지 넣기
         continue-on-error: true
         run: mkdir -p site/guides && cp guides/*.html guides/index.json site/guides/
+      - name: ForG 레벨별 BiS 페이지 넣기
+        continue-on-error: true
+        run: mkdir -p site/forg && cp forg/*.html site/forg/
       - name: 전투정보실 읽고 디스코드에 올리기
         env:
           DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}

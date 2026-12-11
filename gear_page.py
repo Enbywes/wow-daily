@@ -368,6 +368,14 @@ def diff_html(diff):
     return f'<div class="diff"><p class="lab">착용하면 바뀌는 능력치</p>{rows}</div>'
 
 
+def forg_link(c):
+    """ForG 레벨별 BiS 페이지가 있으면 링크 (tools/forg/build.py 가 forg/ 에 만듦)."""
+    if not os.path.exists(os.path.join(ROOT, "forg", page_name(c["slug"]))):
+        return ""
+    return (f'<p style="margin:6px 0 0"><a style="color:var(--gold);font-size:14px" '
+            f'href="forg/{urllib.parse.quote(page_name(c["slug"]))}">🏆 ForG 레벨별 BiS와 비교</a></p>')
+
+
 def char_page(c, all_chars, updated):
     by_gk, adv_of = {}, {}
     for a in c["advice"]:
@@ -419,7 +427,7 @@ def char_page(c, all_chars, updated):
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>{html.escape(title)}</title>
 <style>{CSS}{DOLL_CSS}{TABS_CSS}</style></head><body><main>
 {tabs("gear") if os.path.exists(CRAFT_PATH) else ""}
-<header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}{avg_ilvl_html(c)} · {updated} 기준</p>{talent_link(c)}</header>
+<header><h1>{html.escape(c["name"])}</h1><p>{c["level"]}레벨 {html.escape(c.get("race_ko", ""))} {html.escape(c["spec_ko"])} {html.escape(c["cls_ko"])}{avg_ilvl_html(c)} · {updated} 기준</p>{talent_link(c)}{forg_link(c)}</header>
 <div class="wrap"><div><div class="doll"{bgstyle}><div class="col">{left}</div><div class="fig">{fig}</div><div class="col">{right}</div></div>
 <div class="bottom">{bottom}</div><p class="hint"><b style="color:#ff6b60">!</b> 표시는 빨리 바꾸면 좋은 부위(10레벨 이상 낮거나 1위가 20% 이상 좋음), ▲ 표시는 더 좋은 아이템이 있는 부위, <b style="color:var(--gold)">BiS</b> 표시는 지금 레벨에서 최고 아이템을 낀 부위예요. 부위를 누르면 오른쪽(휴대폰은 아래)에서 비교해요.</p>{weights_html(c)}</div>
 <div id="cmp" class="cmp"></div></div>
@@ -588,6 +596,7 @@ apply();
 
 def tabs(on):
     return (f'<div class="tabs"><a class="{"on" if on == "gear" else ""}" href="index.html">🧰 내 아이템</a>'
+            f'<a href="forg/index.html">🏆 BiS (ForG)</a>'
             f'<a class="{"on" if on == "craft" else ""}" href="crafting.html">⚒️ 전문기술</a></div>')
 
 
