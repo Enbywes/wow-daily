@@ -1,7 +1,9 @@
 // 디스코드 "/전투정보실", "/가이드" 명령에 답하는 Cloudflare Worker (호드 전령)
 //
-// 누가 명령을 칠 때만 잠깐 깨어나서, GitHub Pages 에 올라간 오늘 아침 카드 그림과
-// "내 아이템 보기" 링크로 답한다. 전투정보실은 여기서 읽지 않는다 (아침 실행이 읽은 것을 씀).
+// 누가 명령을 칠 때만 잠깐 깨어난다.
+// /전투정보실 은 누를 때마다 블리자드 공식 전투정보실(와우 포에버) 캐릭터 페이지를 그 자리에서 새로 읽어 답한다.
+// 디스코드는 3초 안에 답을 바라므로 먼저 "생각 중"으로 답하고(지연 응답), 다 읽으면 그 글을 고쳐 넣는다.
+// 전투정보실을 못 읽으면 한 시간마다 만든 카드 그림(GitHub Pages cards/)으로 대신 답한다.
 //
 // Cloudflare 설정 (Settings → Variables and Secrets)
 //   DISCORD_PUBLIC_KEY  디스코드 개발자 페이지 General Information 의 PUBLIC KEY
@@ -33,7 +35,174 @@ async function verify(request, body, publicKey) {
 const json = (obj, status = 200) =>
   new Response(JSON.stringify(obj), { status, headers: { "Content-Type": "application/json" } });
 
+const ARMORY = "https://worldofwarcraft.blizzard.com/ko-kr/forever/kr/armory/character/";
+const RAW = "https://raw.githubusercontent.com/Enbywes/wow-daily/main";
+const UA = "wow-daily-personal/0.1 (+github.com/Enbywes/wow-daily)";
+// cards/index.json 을 못 읽을 때 쓰는 캐릭터 목록 (config.json 과 같게)
+const DEFAULT_CHARS = ["주아란-야수", "honeyfist-warlock", "덕수리-노지미깡", "노랑-고래"];
+// 직업별 특성 트리 순서 (wow_daily.py 와 같음)
+const TREES = {
+  HUNTER: ["beast", "marks", "surv"], WARLOCK: ["afflic", "demon", "destr"], DRUID: ["balance", "feral", "resto"],
+  WARRIOR: ["arms", "fury", "prot"], MAGE: ["arcane", "fire", "frost"], PRIEST: ["discip", "holy", "shadow"],
+  ROGUE: ["assass", "combat|outlaw", "subtl"], SHAMAN: ["elemen", "enhanc", "resto"], PALADIN: ["holy", "prot", "retri"],
+};
+const kst = (d) => new Date(d.getTime() + 9 * 3600e3); // getUTC* 로 읽으면 한국 시각
+const kstDate = (d) => kst(d).toISOString().slice(0, 10);
+const kstHM = (d) => kst(d).toISOString().slice(11, 16);
+const num = (v, dg = 0) => v.toLocaleString("en-US", { minimumFractionDigits: dg, maximumFractionDigits: dg });
+
 const norm = (s) => (s || "").toLowerCase().replace(/[\s-]/g, "");
+
+// 전투정보실 캐릭터 페이지 한 장을 읽어 wow_daily.py fetch_character 와 같은 모양으로 만든다
+async function fetchCharacter(slug) {
+  const r = await fetch(ARMORY + encodeURIComponent(slug), {
+    headers: { "User-Agent": UA, "Accept-Language": "ko-KR" }, cf: { cacheTtl: 0, cacheEverything: false },
+  });
+  if (!r.ok) throw new Error(`전투정보실 ${r.status}`);
+  const html = await r.text();
+  const mark = "var characterProfileInitialState = ";
+  const a = html.indexOf(mark);
+  if (a < 0) throw new Error("캐릭터 정보를 페이지에서 찾지 못함");
+  let src = html.slice(a + mark.length, html.indexOf("</script>", a)).trim();
+  if (src.endsWith(";")) src = src.slice(0, -1);
+  const c = JSON.parse(src).character;
+  const stats = {};
+  for (const g of (c.stats && c.stats.groups) || [])
+    for (const st of g.stats || []) {
+      const v = st.value && st.value.value;
+      if (typeof v === "number") stats[st.enum] = v;
+    }
+  for (const st of (c.stats && c.stats.overview) || []) {
+    const v = st.value && st.value.value;
+    if (typeof v === "number" && !(st.enum in stats)) stats[st.enum] = v;
+  }
+  const cls = c.class.enum;
+  const specs = c.specs || [];
+  const trees = TREES[cls];
+  let points;
+  if (trees) {
+    const pts = [0, 0, 0];
+    for (const sp of specs) {
+      const key = `${sp.id || ""} ${sp.slug || ""}`;
+      const i = trees.findIndex((t) => new RegExp(t).test(key));
+      if (i >= 0) pts[i] = sp.spentPoints || 0;
+    }
+    points = pts.join("/");
+  } else points = specs.map((sp) => sp.spentPoints || 0).join("/");
+  const main = specs.length ? specs.reduce((x, y) => ((y.spentPoints || 0) > (x.spentPoints || 0) ? y : x)).name : "";
+  const gear = c.gear || {};
+  const media = c.media || {}, render = c.render || {};
+  return {
+    slug, name: `${c.name || ""} ${c.surname || ""}`.trim(), level: c.level,
+    race: c.race.name, class: c.class.name, class_enum: cls, guild: (c.guild || {}).name,
+    spec_points: points, main_spec: main,
+    honor_kills: (((c.pvp || {}).honorableKills) || {}).value || 0,
+    updated: (c.lastUpdatedTimestamp || {}).iso8601, stats,
+    gear_ids: Object.entries(gear).filter(([k, v]) => v && v.id && k !== "shirt" && k !== "tabard").map(([, v]) => v.id),
+    avatar: (media.avatar || c.avatar || {}).url,
+    render: ((render.foreground || {}).url) || ((media["main-raw"] || {}).url),
+  };
+}
+
+async function getJson(url, ttl) {
+  try {
+    const r = await fetch(url, { cf: { cacheTtl: ttl } });
+    return r.ok ? await r.json() : null;
+  } catch {
+    return null;
+  }
+}
+
+// 비교 기준: 오늘 아침 보고 기록 (없으면 어제, 그제). 저장소가 공개라 raw 로 읽는다.
+async function morningRecord(now) {
+  for (let back = 0; back < 3; back++) {
+    const day = kstDate(new Date(now.getTime() - back * 86400e3));
+    const rec = await getJson(`${RAW}/data/history/${day}.json`, 300);
+    if (rec) return { rec, label: back === 0 ? "오늘 아침" : back === 1 ? "어제 아침" : `${day.slice(5).replace("-", "/")} 아침` };
+  }
+  return { rec: {}, label: "" };
+}
+
+function delta(now, before, dg = 0) {
+  if (before == null || now == null) return "";
+  const d = now - before;
+  if (Number(d.toFixed(dg)) === 0) return "";
+  return ` (${d > 0 ? "+" : ""}${num(d, dg)}${dg ? "%p" : ""})`;
+}
+
+function liveEmbed(base, ch, prev, ilvl, gearFile) {
+  const p = prev || {}, ps = p.stats || {};
+  const lvD = p.level ? ch.level - p.level : 0;
+  const val = (k, dg = 0) => {
+    const v = ch.stats[k];
+    return v == null ? "-" : `**${num(v, dg)}${dg ? "%" : ""}**${delta(v, ps[k], dg)}`;
+  };
+  const link = ARMORY + encodeURIComponent(ch.slug);
+  let desc = `### ${ch.level}레벨` + (lvD > 0 ? `  🔥 +${lvD}업!` : "");
+  desc += `\n${ch.race} ${ch.class} · 특성 ${ch.spec_points}` + (ch.main_spec ? ` (${ch.main_spec})` : "");
+  if (ch.guild) desc += `\n🛡️ <${ch.guild}>`;
+  desc += `\n🔗 [전투정보실에서 보기](${link})`;
+  if (gearFile) desc += `\n🧰 [내 아이템 보기](${base}/${encodeURIComponent(gearFile)})`;
+  const fields = [];
+  const lv = ch.gear_ids.map((i) => ilvl[String(i)]).filter(Boolean);
+  if (lv.length) {
+    const avg = lv.reduce((a, b) => a + b, 0) / lv.length;
+    fields.push({ name: "🎒 평균 템렙", value: `**${avg.toFixed(1)}**${delta(avg, p.avg_ilvl, 1).replace("%p", "")}`, inline: true });
+  }
+  const caster = (ch.stats.SPELLPOWER || 0) > (ch.stats.ATTACKPOWER || 0);
+  const main = caster ? [["SPELLPOWER", "🔮 주문력"], ["ATTACKPOWER", "⚔️ 전투력"]] : [["ATTACKPOWER", "⚔️ 전투력"], ["SPELLPOWER", "🔮 주문력"]];
+  for (const [k, lab] of main) if (ch.stats[k]) fields.push({ name: lab, value: val(k), inline: true });
+  fields.push({ name: "🎯 치명타", value: val("CRITICALSTRIKE", 2), inline: true });
+  fields.push({ name: "❤️ 생명력", value: val("HEALTH"), inline: true });
+  if (ch.stats.MANA) fields.push({ name: "💧 마나", value: val("MANA"), inline: true });
+  fields.push({ name: "🛡️ 방어도", value: val("ARMOR"), inline: true });
+  const parts = [["STRENGTH", "힘"], ["AGILITY", "민첩"], ["INTELLECT", "지능"], ["STAMINA", "체력"], ["SPIRIT", "정신"]]
+    .filter(([k]) => ch.stats[k] != null).map(([k, lab]) => `${lab} ${val(k)}`);
+  if (parts.length) fields.push({ name: "📜 능력치", value: parts.slice(0, 3).join(" · ") + (parts.length > 3 ? "\n" + parts.slice(3).join(" · ") : ""), inline: false });
+  if (ch.honor_kills) fields.push({ name: "🩸 명예 킬", value: `**${num(ch.honor_kills)}**${delta(ch.honor_kills, p.honor_kills)}`, inline: true });
+  let footer = "";
+  if (ch.updated) {
+    const u = new Date(ch.updated);
+    footer = `블리자드 전투정보실 갱신 ${kst(u).getUTCMonth() + 1}/${kst(u).getUTCDate()} ${kstHM(u)} (게임에서 나간 뒤에 바뀌어요)`;
+  }
+  const e = { title: ch.name, url: link, color: CLASS_COLOR[ch.class_enum] || 0x888888, description: desc, fields, footer: { text: footer } };
+  if (ch.avatar) e.thumbnail = { url: ch.avatar };
+  if (ch.render) e.image = { url: ch.render };
+  return e;
+}
+
+// "/전투정보실" : 전투정보실을 지금 읽어서 답한다. 하나도 못 읽으면 한 시간마다 만든 카드로.
+async function liveAnswer(base, wanted) {
+  const now = new Date();
+  const index = (await getJson(`${base}/cards/index.json`, 60)) || {};
+  const known = (index.characters || []).length ? index.characters : DEFAULT_CHARS.map((slug) => ({ slug, name: slug.replace("-", " ") }));
+  let list = known;
+  if (wanted) {
+    const w = norm(wanted);
+    list = known.filter((c) => norm(c.slug) === w || norm(c.name) === w || norm(c.slug).startsWith(w));
+    if (!list.length) return { content: `⚠️ '${wanted}' 캐릭터를 못 찾았어요.` };
+  }
+  const [results, morning, ilvl] = await Promise.all([
+    Promise.allSettled(list.slice(0, 10).map((c) => fetchCharacter(c.slug))),
+    morningRecord(now),
+    getJson(`${base}/cards/ilvl.json`, 3600).then((x) => x || {}),
+  ]);
+  const ok = [], failed = [];
+  results.forEach((r, n) => (r.status === "fulfilled" ? ok.push(r.value) : failed.push(list[n])));
+  results.forEach((r, n) => r.status === "rejected" && console.log("armory fail", list[n].slug, String(r.reason)));
+  if (!ok.length) {
+    const old = await answer(base, wanted);
+    old.content = "⚠️ 지금은 전투정보실을 못 읽어서, 마지막으로 만든 카드를 보여 드려요.\n" + (old.content || "");
+    delete old.flags;
+    return old;
+  }
+  const embeds = ok.map((ch) => liveEmbed(base, ch, morning.rec[ch.slug],
+    ilvl, (known.find((c) => c.slug === ch.slug) || {}).gear));
+  let content = `📯 **호드 전령** 정찰 보고 · 방금 전투정보실에서 읽음 (${kstHM(now)})`;
+  if (morning.label) content += `\n괄호 안 숫자는 ${morning.label} 보고보다 바뀐 만큼이에요.`;
+  if (failed.length) content += `\n⚠️ 못 읽음: ${failed.map((c) => c.name).join(", ")}`;
+  return { content, embeds };
+}
 
 async function answer(base, wanted) {
   let index;
@@ -115,8 +284,24 @@ async function guideChoices(base, typed) {
   }
 }
 
+// 지연 응답으로 남겨 둔 "생각 중" 글을 진짜 답으로 바꾼다 (봇 토큰 없이 상호작용 토큰으로)
+async function followUp(i, work) {
+  let data;
+  try {
+    data = await work();
+  } catch (e) {
+    console.log("live answer error", String(e));
+    data = { content: "⚠️ 정찰 중에 문제가 생겼어요. 잠시 뒤 다시 불러 주세요." };
+  }
+  const r = await fetch(`https://discord.com/api/v10/webhooks/${i.application_id}/${i.token}/messages/@original`, {
+    method: "PATCH", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ content: data.content || "", embeds: data.embeds || [], components: data.components || [] }),
+  });
+  if (!r.ok) console.log("discord followup", r.status, (await r.text()).slice(0, 300));
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     if (request.method !== "POST") // 상태 확인용 (열쇠 값은 보여 주지 않음)
       return new Response(`호드 전령이 깨어 있어요. 디스코드 열쇠(DISCORD_PUBLIC_KEY): ${env.DISCORD_PUBLIC_KEY ? "있음" : "없음"}`,
         { status: 200, headers: { "Content-Type": "text/plain; charset=utf-8" } });
@@ -142,7 +327,7 @@ export default {
       const list = g.flags ? "" : "\n" + g.content.replace(/^.*\n/, "");
       return json({ type: 4, data: { content:
         "📯 **호드 전령** 명령어\n" +
-        "• `/전투정보실` 친구들 캐릭터 카드 (캐릭터 칸에서 한 명만 고르기)\n" +
+        "• `/전투정보실` 친구들 캐릭터 정보를 전투정보실에서 지금 읽어 와요 (캐릭터 칸에서 한 명만 고르기)\n" +
         "• `/가이드 듀로타` 지역 가이드와 지도 (레벨 숫자를 치면 맞는 지역)\n" +
         "• `/전문기술` 전문기술로 만들 좋은 아이템 페이지\n" +
         "• `/도움말` 이 안내" + (list ? "\n\n**지역 가이드**" + list : "") } });
@@ -151,9 +336,10 @@ export default {
       const opt = opts.find((o) => o.name === "지역");
       return json({ type: 4, data: await guideAnswer(base, opt && opt.value) });
     }
-    if (i.type === 2) {
+    if (i.type === 2) { // /전투정보실 : 먼저 "생각 중"으로 답하고, 전투정보실을 읽은 뒤 글을 고친다
       const opt = opts.find((o) => o.name === "캐릭터");
-      return json({ type: 4, data: await answer(base, opt && opt.value) });
+      ctx.waitUntil(followUp(i, () => liveAnswer(base, opt && opt.value)));
+      return json({ type: 5 });
     }
     return json({ type: 4, data: { content: "모르는 명령이에요.", flags: 64 } });
   },
