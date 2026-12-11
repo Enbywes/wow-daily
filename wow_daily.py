@@ -416,6 +416,12 @@ def publish_cards(chars, cards_dir, now):
             items.append({"slug": ch["slug"], "name": ch["name"], "level": ch["level"],
                           "class_enum": ch.get("class_enum"), "card": card, "gear": gear,
                           "armory": ARMORY + urllib.parse.quote(ch["slug"])})
+        # Worker 가 전투정보실을 바로 읽을 때 평균 템렙을 계산하도록 와우 포에버 아이템 레벨 표를 함께 둔다
+        ilvl = {k: v for k, v in (json.loads(ILVL_CACHE.read_text()) if ILVL_CACHE.exists() else {}).items() if not k.startswith("_")}
+        ws_path = ROOT / "data" / "wowsims_items.json"
+        if ws_path.exists():
+            ilvl.update({k: v["ilvl"] for k, v in json.loads(ws_path.read_text(encoding="utf-8")).items() if v.get("ilvl")})
+        (out / "ilvl.json").write_text(json.dumps(ilvl, separators=(",", ":")), encoding="utf-8")
         (out / "index.json").write_text(json.dumps(
             {"date": now.strftime("%Y-%m-%d"), "time": now.strftime("%H:%M"), "characters": items},
             ensure_ascii=False, indent=1), encoding="utf-8")
