@@ -107,6 +107,7 @@ def fetch_character(slug):
         "avatar": ((c.get("media") or {}).get("avatar") or c.get("avatar") or {}).get("url"),
         "render": (((c.get("render") or {}).get("foreground") or {}).get("url")
                    or ((c.get("media") or {}).get("main-raw") or {}).get("url")),
+        "_gear": gear,  # 착용 장비 원본 (그림 카드용, 기록에는 남기지 않음)
         "bg": (((c.get("render") or {}).get("background") or {}).get("url")
                or ((c.get("render") or {}).get("staticFallback") or {}).get("url")),
     }
@@ -476,7 +477,7 @@ def main():
 
     HIST.mkdir(parents=True, exist_ok=True)
     record = dict(prev) if prev else {}
-    record.update({c["slug"]: {k: v for k, v in c.items() if k != "card_file"} for c in chars})
+    record.update({c["slug"]: {k: v for k, v in c.items() if k != "card_file" and not k.startswith("_")} for c in chars})
     if os.environ.get("NO_HISTORY") != "1":  # 한 시간마다 하는 새로고침은 기록을 남기지 않음
         (HIST / f"{today}.json").write_text(json.dumps(record, ensure_ascii=False, indent=1), encoding="utf-8")
 

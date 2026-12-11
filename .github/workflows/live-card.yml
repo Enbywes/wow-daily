@@ -1,0 +1,43 @@
+name: 전투정보실 그림 카드
+
+# 디스코드에서 /전투정보실 을 누르면 Cloudflare Worker(horde-herald)가 이 워크플로를 깨운다.
+# 전투정보실을 새로 읽어 그림 카드를 만들고, Worker 가 먼저 올린 글을 그림 카드로 바꾼다.
+on:
+  workflow_dispatch:
+    inputs:
+      character:
+        description: "한 명만 (비우면 모두)"
+        required: false
+        default: ""
+      app_id:
+        description: "디스코드 앱 ID (Worker 가 넣음)"
+        required: false
+        default: ""
+      token:
+        description: "디스코드 상호작용 토큰 (Worker 가 넣음, 15분만 유효)"
+        required: false
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  card:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: 토큰 가리기
+        run: echo "::add-mask::${{ inputs.token }}"
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get install -y -qq fonts-noto-cjk >/dev/null && pip install -q pillow
+      - name: 전투정보실 읽고 그림 카드로 바꾸기
+        env:
+          CHARACTER: ${{ inputs.character }}
+          DISCORD_APP_ID: ${{ inputs.app_id }}
+          DISCORD_INTERACTION_TOKEN: ${{ inputs.token }}
+          BLIZZARD_CLIENT_ID: ${{ secrets.BLIZZARD_CLIENT_ID }}
+          BLIZZARD_CLIENT_SECRET: ${{ secrets.BLIZZARD_CLIENT_SECRET }}
+        run: python live_card.py

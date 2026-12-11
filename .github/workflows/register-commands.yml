@@ -27,6 +27,10 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           workingDirectory: worker
+          # /전투정보실 그림 카드를 GitHub Actions 에 맡길 열쇠 (GitHub Secrets 에 WORKER_GITHUB_TOKEN 이 있을 때만)
+          secrets: ${{ secrets.WORKER_GITHUB_TOKEN != '' && 'GH_DISPATCH_TOKEN' || '' }}
+        env:
+          GH_DISPATCH_TOKEN: ${{ secrets.WORKER_GITHUB_TOKEN }}
       - name: Cloudflare 열쇠가 없으면 알려 주기
         if: env.HAS_CF != 'true'
         run: echo "CLOUDFLARE_API_TOKEN(GitHub Secrets)이 없어서 Worker 배포는 건너뜀"
