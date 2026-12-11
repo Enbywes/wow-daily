@@ -56,7 +56,7 @@ def stat_line(item_id, g):
 
 def make_gear_image(ch, path):
     gear = ch.get("_gear") or {}
-    W, pad, colw = 1200, 24, 564
+    W, pad, colw = 680, 20, 640  # 휴대폰에서도 읽히게 한 줄로
     scratch = ImageDraw.Draw(Image.new("RGB", (1, 1)))
     f_name, f_txt, f_small = _font(22), _font(18, False), _font(16, False)
     tiles = []
@@ -78,17 +78,16 @@ def make_gear_image(ch, path):
         right = f"{label}" + (f" · 템렙 {ilvl}" if ilvl else "")
         tiles.append((g.get("name", ""), QUALITY.get((g.get("quality") or {}).get("type"), WHITE), right, lines, icon))
     # 두 줄로 나눠 그리기: 왼쪽 열을 먼저 채운다
-    half = (len(tiles) + 1) // 2
-    cols = [tiles[:half], tiles[half:]]
+    cols = [tiles]
     hts = [[max(60, 38 + 23 * len(t[3])) + 10 for t in c] for c in cols]
-    H = 96 + max(sum(h) for h in hts) + pad
+    H = 104 + max(sum(h) for h in hts) + pad
     im = Image.new("RGB", (W, H), BG)
     d = ImageDraw.Draw(im)
     d.text((pad, 22), f'{ch["name"]} 착용 장비', font=_font(34), fill=GOLD)
     sub = "능력치: WoWSims 포에버 자료 · 효과 설명: 공식 전투정보실"
-    d.text((W - pad - d.textlength(sub, font=f_small), 36), sub, font=f_small, fill=GREY)
+    d.text((pad, 66), sub, font=f_small, fill=GREY)
     for ci, col in enumerate(cols):
-        x, y = pad + ci * (colw + 24), 80
+        x, y = pad + ci * (colw + 24), 96
         for (name, qc, right, lines, icon), h in zip(col, hts[ci]):
             d.rounded_rectangle([x, y, x + colw, y + h - 10], 6, fill=ROW_BG, outline=EDGE)
             ic = _icon(icon, 48) if icon else None

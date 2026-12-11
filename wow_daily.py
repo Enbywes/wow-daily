@@ -303,15 +303,15 @@ def make_card_image(ch, prev, path):
         dv = (v - ps[k]) if k in ps else 0
         rows.append((lab, txt, dv, dg))
     fl, fv, fd = _font(26, False), _font(30), _font(24)
-    colw = (W - 40 - X) // 2
+    colw = (W - 24 - X) // 2
     for n, (lab, txt, dv, dg) in enumerate(rows[:12]):
         cx = X + (n % 2) * colw
         cy = yy + (n // 2) * 62
         d.text((cx, cy), lab, font=fl, fill=GREY)
-        d.text((cx + 110, cy - 3), txt, font=fv, fill=WHITE)
+        d.text((cx + 96, cy - 3), txt, font=fv, fill=WHITE)
         if round(dv, dg or 0):
             tw = d.textlength(txt, font=fv)
-            d.text((cx + 118 + tw, cy + 2), f"+{dv:,.{dg}f}" if dv > 0 else f"{dv:,.{dg}f}", font=fd,
+            d.text((cx + 102 + tw, cy + 2), f"+{dv:,.{dg}f}" if dv > 0 else f"{dv:,.{dg}f}", font=fd,
                    fill=GREEN if dv > 0 else (230, 100, 90))
     if ch["updated"]:
         u = dt.datetime.fromisoformat(ch["updated"].replace("Z", "+00:00")).astimezone(KST)
