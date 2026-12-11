@@ -69,6 +69,8 @@ def main():
         base = (w.CONFIG.get("pages_url") or "").rstrip("/")
         if base and "내 아이템 보기" not in e.get("description", ""):  # 이 실행은 사이트를 만들지 않아 링크를 직접 단다
             e["description"] += f'\n🧰 [내 아이템 보기]({base}/{urllib.parse.quote(ch["slug"] + ".html")})'
+            if (w.ROOT / "forg" / f'{ch["slug"]}.html').exists():
+                e["description"] += f' · 🏆 [BiS 장비창 (ForG)]({base}/forg/{urllib.parse.quote(ch["slug"] + ".html")})'
         embeds.append(e)
         if ch.get("gear_file"):  # 착용 장비 그림 (능력치 WoWSims 포에버, 효과 설명 전투정보실)
             embeds.append({"color": e["color"], "image": {"url": f"attachment://{ch['gear_file']}"}})
