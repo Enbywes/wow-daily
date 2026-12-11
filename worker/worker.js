@@ -142,7 +142,7 @@ function liveEmbed(base, ch, prev, ilvl, gearFile) {
   desc += `\n${ch.race} ${ch.class} · 특성 ${ch.spec_points}` + (ch.main_spec ? ` (${ch.main_spec})` : "");
   if (ch.guild) desc += `\n🛡️ <${ch.guild}>`;
   desc += `\n🔗 [전투정보실에서 보기](${link})`;
-  if (gearFile) desc += `\n🧰 [내 아이템 보기](${base}/${encodeURIComponent(gearFile)})`;
+  if (gearFile) desc += `\n🧰 [내 아이템 보기](${base}/${encodeURIComponent(gearFile)}) · 🏆 [BiS 장비창 (ForG)](${base}/forg/${encodeURIComponent(gearFile)})`;
   const fields = [];
   const lv = ch.gear_ids.map((i) => ilvl[String(i)]).filter(Boolean);
   if (lv.length) {
@@ -223,7 +223,7 @@ async function answer(base, wanted) {
   const v = `${index.date || ""}${index.time || ""}`.replace(/[^0-9]/g, "");
   const embeds = chars.slice(0, 10).map((c) => {
     let desc = `**${c.level}레벨**\n🔗 [전투정보실에서 보기](${c.armory})`;
-    if (c.gear) desc += `\n🧰 [내 아이템 보기](${base}/${encodeURIComponent(c.gear)})`;
+    if (c.gear) desc += `\n🧰 [내 아이템 보기](${base}/${encodeURIComponent(c.gear)}) · 🏆 [BiS 장비창 (ForG)](${base}/forg/${encodeURIComponent(c.gear)})`;
     const e = { title: c.name, url: c.armory, color: CLASS_COLOR[c.class_enum] || 0x888888, description: desc };
     if (c.card) e.image = { url: `${base}/${c.card}?v=${v}` };
     return e;
