@@ -8,6 +8,8 @@
 // Cloudflare 설정 (Settings → Variables and Secrets)
 //   DISCORD_PUBLIC_KEY  디스코드 개발자 페이지 General Information 의 PUBLIC KEY
 //   PAGES_URL           (선택) 기본값 https://enbywes.github.io/wow-daily
+//   GH_DISPATCH_TOKEN   (선택) 있으면 /전투정보실 때 GitHub Actions 가 그림 카드를 새로 만들어 글을 바꿈.
+//                       GitHub Secrets 의 WORKER_GITHUB_TOKEN 을 '디스코드 봇 올리기'가 넣어 줌 (wow-daily Actions 쓰기 권한만)
 
 const CLASS_COLOR = {
   WARRIOR: 0xC69B6D, PALADIN: 0xF48CBA, HUNTER: 0xAAD372, ROGUE: 0xFFF468,
@@ -284,6 +286,23 @@ async function guideChoices(base, typed) {
   }
 }
 
+// GitHub Actions '전투정보실 그림 카드'(live-card.yml)를 깨운다. 상호작용 토큰을 넘겨 Actions 가 이 글을 직접 그림 카드로 고친다.
+async function askCard(env, i, who) {
+  try {
+    const r = await fetch("https://api.github.com/repos/Enbywes/wow-daily/actions/workflows/live-card.yml/dispatches", {
+      method: "POST",
+      headers: { Authorization: `Bearer ${env.GH_DISPATCH_TOKEN}`, Accept: "application/vnd.github+json", "User-Agent": UA,
+        "Content-Type": "application/json" },
+      body: JSON.stringify({ ref: "main", inputs: { character: who || "", app_id: i.application_id, token: i.token } }),
+    });
+    if (!r.ok) console.log("github dispatch", r.status, (await r.text()).slice(0, 200));
+    return r.ok;
+  } catch (e) {
+    console.log("github dispatch error", String(e));
+    return false;
+  }
+}
+
 // 지연 응답으로 남겨 둔 "생각 중" 글을 진짜 답으로 바꾼다 (봇 토큰 없이 상호작용 토큰으로)
 async function followUp(i, work) {
   let data;
@@ -338,7 +357,16 @@ export default {
     }
     if (i.type === 2) { // /전투정보실 : 먼저 "생각 중"으로 답하고, 전투정보실을 읽은 뒤 글을 고친다
       const opt = opts.find((o) => o.name === "캐릭터");
-      ctx.waitUntil(followUp(i, () => liveAnswer(base, opt && opt.value)));
+      const who = opt && opt.value;
+      ctx.waitUntil((async () => {
+        // GitHub 열쇠가 있으면 그림 카드를 GitHub Actions 에 맡긴다 (1~2분 뒤 이 글이 그림 카드로 바뀜)
+        const drawing = env.GH_DISPATCH_TOKEN ? await askCard(env, i, who) : false;
+        await followUp(i, async () => {
+          const d = await liveAnswer(base, who);
+          if (drawing && d.embeds) d.content += "\n🎨 그림 카드 만드는 중… 1~2분 뒤 이 글이 그림 카드로 바뀌어요.";
+          return d;
+        });
+      })());
       return json({ type: 5 });
     }
     return json({ type: 4, data: { content: "모르는 명령이에요.", flags: 64 } });
