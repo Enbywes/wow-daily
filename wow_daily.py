@@ -340,6 +340,8 @@ def build_embed(ch, prev, ilvl_cache):
     base = CONFIG.get("pages_url")
     if base and (ROOT / "site" / f'{ch["slug"]}.html').exists():
         gear_link = f'\n🧰 [내 아이템 보기]({base.rstrip("/")}/{urllib.parse.quote(ch["slug"] + ".html")})'
+        if (ROOT / "forg" / f'{ch["slug"]}.html').exists():
+            gear_link += f' · 🏆 [BiS 장비창 (ForG)]({base.rstrip("/")}/forg/{urllib.parse.quote(ch["slug"] + ".html")})'
     desc = f'### {ch["level"]}레벨' + (f"  🔥 +{lv_d}업! 피가 끓는다" if lv_d > 0 else "")
     desc += f'\n{ch["race"]} {ch["class"]} · 특성 {ch["spec_points"]}' + (f' ({ch["main_spec"]})' if ch["main_spec"] else "")
     if ch["guild"]:
