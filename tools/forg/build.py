@@ -20,6 +20,7 @@ import urllib.parse
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, ROOT)
 import gear_page as gp  # noqa: E402
+from tools.forg.estimate import Model  # noqa: E402
 
 e = html.escape
 OUT = os.path.join(ROOT, "forg")
@@ -120,10 +121,12 @@ def parse_line(line):
             elif STAT_RX.match(t) and not c["stats"]:
                 c["stats"] = t
         cands.append(c)
+    off = 1 if nxt else 0  # '다음' 템이 있으면 IDS 두 번째가 그 템
     for i, c in enumerate(cands):
-        c["id"] = ids[0] if i == 0 else (ids[i + 1] if i + 1 < len(ids) else None)
+        j = 0 if i == 0 else i + off
+        c["id"] = ids[j] if j < len(ids) else None
     pool = next((int(re.sub(r"\D", "", t)) for t in toks if re.fullmatch(r"후보 \d+개", t)), len(cands))
-    return slot, {"pool": pool, "cands": cands, "next": nxt, "next_id": ids[1] if len(ids) > 1 else None}
+    return slot, {"pool": pool, "cands": cands, "next": nxt, "next_id": ids[1] if nxt and len(ids) > 1 else None}
 
 
 def load_forg(path):
@@ -232,6 +235,23 @@ def build(c, raw, date, armory):
         "2h", "1h", "main", "off", "held")) + sum((forg[k]["cands"][0]["score"] or 0) for k in ("finger", "trinket") if k in forg)
     slots = {}
     weapon_note = ""
+
+    def stats_of(iid, slot):
+        dk = "초당 공격력" if slot in ("2h", "1h", "main", "off", "ranged") else None
+        w = ws_stats(iid, dk)
+        if w is not None:
+            return w
+        if iid in stats:
+            s, sp, dps = stats[iid]
+            d = stat_dict(s, forg=False)
+            if dk and dps:
+                d[dk] = round(float(dps), 2)
+            return d
+        return None
+
+    model = Model(forg, stats_of)
+    err, n = model.check()
+    print(f"  {c['short']} 추정 모델: 후보 {n}개로 맞춤, 빼고 맞추기 오차 중앙값 {err:.0f}%" if err is not None else "  추정 모델 없음")
     for gk, _ in gp.LEFT + gp.RIGHT + gp.BOTTOM:
         cur_id, is2h = gear.get(gk, (None, False))
         lst = SLOT_LIST.get(gk)
@@ -256,9 +276,15 @@ def build(c, raw, date, armory):
         if other and best and gear.get(other, (None,))[0] == best["id"] and rank != 1 and len(horde) > 1:
             best = horde[1]
         bs, scores = (best or {}).get("score"), [x["score"] for x in horde if x["score"]]
-        gain = None
+        gain, est = None, None
+        top1 = f["cands"][0]["score"] if f["cands"] else None
+        if rank is None and cur_id and lst != "trinket" and top1:
+            pcts = [x["pct"] for x in f["cands"] if x["pct"]]
+            est = model.pct(stats_of(cur_id, lst), f["cands"][0]["id"], top1, lst, stats_of, min(pcts) if pcts else None)
         if bs and total and rank != 1:
             cur_score = horde[rank - 1]["score"] if rank else None
+            if cur_score is None and est is not None:
+                cur_score = top1 * est / 100
             if cur_score is not None and best["score"] > cur_score:
                 gain = ("", (bs - cur_score) / total * 100)
             elif cur_score is None and scores and not f["cands"][0]["ilvl"]:
@@ -268,9 +294,9 @@ def build(c, raw, date, armory):
                     gain = ("", bs / total * 100)
         # 바꾸면: ForG 1위 능력치 − 지금 낀 템 능력치
         diff = ""
-        if best and best["id"] != cur_id and best["stats"] and not best["stats"].startswith("템렙"):
+        if best and best["id"] != cur_id and not best["stats"].startswith("템렙"):
             top = stat_dict(best["stats"])
-            dk = next((k for k in top if "초당 공격력" in k), None)
+            dk = next((k for k in top if "초당 공격력" in k), "초당 공격력" if lst in ("2h", "1h", "main", "off", "ranged") else None)
             wt, wc = ws_stats(best["id"], dk), ws_stats(cur_id, dk)
             mine = next((x for x in f["cands"] if x["id"] == cur_id), None)
             if wt is not None and (wc is not None or not cur_id):
@@ -285,7 +311,7 @@ def build(c, raw, date, armory):
                 if dk and dps:
                     cs[dk] = round(float(dps), 2)
             diff = diff_text(top, cs)
-        slots[gk] = {"label": LABEL[gk], "cur": cur_name, "rank": rank, "horde": horde, "best": best, "gain": gain,
+        slots[gk] = {"label": LABEL[gk], "cur": cur_name, "rank": rank, "est": est, "horde": horde, "best": best, "gain": gain,
                      "diff": diff, "next": f["next"], "list": lst, "pool": f["pool"]}
     return level, slots, weapon_note
 
@@ -327,6 +353,8 @@ def page(c, level, slots, note, date, all_chars):
             lv, nm, p = s["next"]
             nx = f'<div class="next">⏭ <b>{lv}레벨</b>이 되면 <span class="iname">{e(nm)}</span>{f", 지금 1위의 {p}%" if p else ""}</div>'
         rk = "BiS" if s["rank"] == 1 else (f'{s["rank"]}위' if s["rank"] else "5위 밖")
+        if not s["rank"] and s.get("est") is not None:
+            rk += f' · BiS의 약 {s["est"]}% (추정)'
         data[gk] = (f'<h2>{e(s["label"])} <span class="fog">ForG {level}레벨 · 후보 {s["pool"]}개 중</span></h2>'
                     f'<p class="now">지금 낀 것: <b>{e(s["cur"])}</b> — <b>{rk}</b></p>'
                     + (f'<p class="hint">{e(note)}</p>' if gk in ("weapon", "offhand") and note else "")
@@ -339,7 +367,9 @@ def page(c, level, slots, note, date, all_chars):
         if s.get("none"):
             return f'<button class="slot2" data-k="{gk}" onclick="show(\'{gk}\')" style="border-color:#5a5d6a"><b>{e(s["label"])}</b><span>{e(s["cur"])}</span></button>'
         r = s["rank"]
-        badge = '<span class="rk bis">BiS</span>' if r == 1 else (f'<span class="rk">{r}위</span>' if r else '<span class="rk out">5위 밖</span>')
+        est = s.get("est")
+        badge = '<span class="rk bis">BiS</span>' if r == 1 else (f'<span class="rk">{r}위</span>' if r else
+                 f'<span class="rk out">5위 밖{f" · 약 {est}%" if est is not None else ""}</span>')
         col = "#ffd100" if r == 1 else ("#7fb7ff" if r else "#5a5d6a")
         return (f'<button class="slot2" data-k="{gk}" onclick="show(\'{gk}\')" style="border-color:{col}">'
                 f'<b>{e(s["label"])}</b><span>{e(s["cur"])}</span>{badge}</button>')
@@ -377,7 +407,7 @@ show('""" + next((gk for gk, _ in ups), "weapon") + "');"
 <div class="wrap"><div><div class="doll2" style="background:linear-gradient(#000a,#000c),url({bg}) center/cover"><div class="col">{''.join(btn(k) for k, _ in gp.LEFT)}</div>
 <div class="fig2"><img src="../img/{urllib.parse.quote(c['slug'])}.png" alt="" onerror="this.style.display='none'"></div><div class="col">{''.join(btn(k) for k, _ in gp.RIGHT)}</div></div>
 <div class="bottom2">{''.join(btn(k) for k, _ in gp.BOTTOM)}</div>
-<p class="hint">칸 위 표시 = 지금 낀 템이 ForG {level}레벨 순위에서 몇 위인지 (<b style="color:var(--gold)">BiS</b> = 1위, ForG가 5위까지만 보여 줘서 그 아래는 "5위 밖"). 칸을 누르면 1위로 바꿨을 때 달라지는 능력치(파란 상자)와 후보를 봐요. +%는 캐릭터 전체 점수 기준 어림값이에요.</p></div>
+<p class="hint">칸 위 표시 = 지금 낀 템이 ForG {level}레벨 순위에서 몇 위인지 (<b style="color:var(--gold)">BiS</b> = 1위, ForG가 5위까지만 보여 줘서 그 아래는 "5위 밖"이고, 옆의 "약 N%"는 BiS 대비 어림값이에요. ForG가 보여 준 1~5위 점수로 능력치별 무게를 거꾸로 맞춰 계산한 추정이라 10~15% 정도 틀릴 수 있고, 장신구처럼 발동 효과가 중요한 칸은 계산하지 않아요). 칸을 누르면 1위로 바꿨을 때 달라지는 능력치(파란 상자)와 후보를 봐요. +%는 캐릭터 전체 점수 기준 어림값이에요.</p></div>
 <div id="cmp" class="cmp"></div></div>
 {f'<div class="weekbox"><p class="lab">갈 만한 곳</p>{week}</div>' if week else ''}
 <div class="src">출처: <a href="{e(url)}" target="_blank" rel="noopener">ForG (forg.gg) · {e(c['spec'])} {e(c['cls'])} {level}레벨 장비 추천</a> · 가져온 날짜 {date} · ForG 운영자 허락을 받아 비상업으로 보여 줘요. ForG 자료가 바뀌어도 이 페이지는 다시 가져올 때까지 그대로예요.</div>
